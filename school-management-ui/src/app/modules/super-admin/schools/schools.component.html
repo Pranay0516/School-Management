@@ -10,8 +10,14 @@
       <strong>{{ created.schoolName }} is ready.</strong>
       <span>Primary School Admin ID: <code>{{ created.adminCustomId }}</code></span>
       <span>Login: {{ created.adminEmail }}</span>
+      <button type="button" class="edit-password-btn"
+        (click)="openAdminPasswordEditor(created, created.adminCustomId)">Edit password</button>
       <button type="button" class="dismiss-btn" (click)="lastCreated.set(null)">Dismiss</button>
     </section>
+  }
+
+  @if (passwordSuccess()) {
+    <p class="success-msg" role="status">{{ passwordSuccess() }}</p>
   }
 
   @if (formError() && !showForm()) {
@@ -26,21 +32,76 @@
     } @else {
       <div class="school-list-head">
         <span>School</span>
-        <span>Code</span>
+        <span>Custom ID</span>
         <span>City</span>
         <span>Status</span>
+        <span>Actions</span>
       </div>
       @for (school of schools(); track school.schoolId) {
         <div class="school-row">
           <strong>{{ school.schoolName }}</strong>
-          <code>{{ school.schoolCode }}</code>
+          <code>{{ school.adminCustomId || '—' }}</code>
           <span>{{ school.city }}</span>
           <span [class.inactive]="!school.active">{{ school.active ? 'Active' : 'Inactive' }}</span>
+          <div class="school-actions">
+            <button type="button" [disabled]="passwordSaving()"
+              [attr.aria-label]="'Edit primary admin password for ' + school.schoolName"
+              (click)="openAdminPasswordEditor(school, school.adminCustomId ?? undefined)">Edit password</button>
+            @if (school.active) {
+              <button type="button" class="outline-btn" [disabled]="updatingSchoolId() !== null"
+                [attr.aria-label]="'Hold ' + school.schoolName"
+                (click)="setSchoolActive(school, false)">Hold</button>
+              <button type="button" class="disable-btn" [disabled]="updatingSchoolId() !== null"
+                [attr.aria-label]="'Disable ' + school.schoolName"
+                (click)="setSchoolActive(school, false)">Disable</button>
+            } @else {
+              <button type="button" class="outline-btn" [disabled]="updatingSchoolId() !== null"
+                [attr.aria-label]="'Activate ' + school.schoolName"
+                (click)="setSchoolActive(school, true)">
+                {{ updatingSchoolId() === school.schoolId ? 'Updating…' : 'Activate' }}
+              </button>
+            }
+          </div>
         </div>
       }
+
     }
   </div>
 </article>
+
+@if (passwordSchool(); as school) {
+  <div class="form-backdrop" (click)="closeAdminPasswordEditor()">
+    <section class="glass-card create-panel password-panel" role="dialog" aria-modal="true"
+      aria-labelledby="admin-password-title" (click)="$event.stopPropagation()">
+      <h2 id="admin-password-title">Edit primary admin password</h2>
+      <p>
+        {{ school.schoolName }} ({{ school.schoolCode }})
+        @if (passwordAdminId(); as adminId) { · {{ adminId }} }
+      </p>
+      <form [formGroup]="passwordForm" (ngSubmit)="changeAdminPassword()">
+        <label class="password-field">New password
+          <input type="password" formControlName="password" maxlength="72" autocomplete="new-password" />
+          <small>Use 8–72 characters. The password is stored as a BCrypt hash.</small>
+          @if (passwordForm.controls.password.touched && passwordForm.controls.password.hasError('required')) {
+            <small class="field-error">New password is required.</small>
+          } @else if (passwordForm.controls.password.touched && passwordForm.controls.password.hasError('minlength')) {
+            <small class="field-error">Password must be at least 8 characters.</small>
+          } @else if (passwordForm.controls.password.touched && passwordForm.controls.password.hasError('maxlength')) {
+            <small class="field-error">Password must be no more than 72 characters.</small>
+          }
+        </label>
+        @if (passwordError()) { <p class="error-msg" role="alert">{{ passwordError() }}</p> }
+        <div class="form-actions">
+          <button type="button" class="outline-btn" [disabled]="passwordSaving()"
+            (click)="closeAdminPasswordEditor()">Cancel</button>
+          <button type="submit" class="primary-btn" [disabled]="passwordSaving()">
+            {{ passwordSaving() ? 'Saving…' : 'Update password' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
 
 @if (showForm()) {
   <div class="form-backdrop" (click)="showForm.set(false)">

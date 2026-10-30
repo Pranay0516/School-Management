@@ -22,7 +22,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class SchoolOnboardingService {
@@ -70,9 +72,10 @@ public class SchoolOnboardingService {
         }
         sequences.flush();
 
+        String adminEmail = request.adminEmail().trim().toLowerCase();
         String customId = ids.nextId(school.getId(), SchoolIdSequence.MemberRole.ADMIN);
         UserAccount primaryAdmin = accounts.save(new UserAccount(
-                customId, customId, request.adminEmail().trim().toLowerCase(),
+                adminEmail, customId, adminEmail,
                 passwordEncoder.encode(request.adminPassword()),
                 UserAccount.Role.ADMIN, request.adminName().trim(), school, null, null));
 
@@ -88,9 +91,33 @@ public class SchoolOnboardingService {
 
     @Transactional(readOnly = true)
     public List<SchoolSummary> listSchools() {
+        Map<Long, String> adminCustomIds = accounts.findAllByRole(UserAccount.Role.ADMIN).stream()
+                .filter(account -> account.getSchool() != null)
+                .collect(Collectors.toMap(
+                        account -> account.getSchool().getId(),
+                        UserAccount::getCustomId,
+                        (first, ignored) -> first));
         return schools.findAll().stream().map(school -> new SchoolSummary(
-                school.getId(), school.getName(), school.getCode(), school.getCity(), school.isActive()))
+                school.getId(), school.getName(), school.getCode(), school.getCity(), school.isActive(),
+                adminCustomIds.get(school.getId())))
                 .toList();
+    }
+
+    @Transactional
+    public SchoolSummary setSchoolActive(Long schoolId, boolean active) {
+        School school = schools.findById(schoolId)
+                .orElseThrow(() -> new EntityNotFoundException("School not found."));
+        school.setActive(active);
+        return new SchoolSummary(school.getId(), school.getName(), school.getCode(), school.getCity(),
+                school.isActive(), accounts.findBySchool_IdAndRole(schoolId, UserAccount.Role.ADMIN)
+                        .map(UserAccount::getCustomId).orElse(null));
+    }
+
+    @Transactional
+    public void changeAdminPassword(Long schoolId, String password) {
+        UserAccount admin = accounts.findBySchool_IdAndRole(schoolId, UserAccount.Role.ADMIN)
+                .orElseThrow(() -> new EntityNotFoundException("Primary school admin not found."));
+        admin.updatePasswordHash(passwordEncoder.encode(password));
     }
 
     @Transactional
@@ -202,7 +229,10 @@ public class SchoolOnboardingService {
 
     public record SchoolCreated(Long schoolId, String schoolName, String schoolCode, String city, boolean active,
                                 String adminCustomId, String adminEmail) {}
-    public record SchoolSummary(Long schoolId, String schoolName, String schoolCode, String city, boolean active) {}
+    public record SchoolSummary(
+            Long schoolId, String schoolName, String schoolCode, String city, boolean active, String adminCustomId) {}
+    public record SchoolStatusRequest(boolean active) {}
+    public record ChangeAdminPasswordRequest(@NotBlank @Size(min = 8, max = 72) String password) {}
     public record MemberCreated(String customId, UserAccount.Role role, String name, String email) {}
     public record MemberSummary(String customId, String role, String name, String email, String subject, String className) {}
 }

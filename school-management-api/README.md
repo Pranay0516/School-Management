@@ -30,10 +30,12 @@ validating. Tokens use HS256, include `userId`, `customId`, `role`, and (for sch
 The Angular app stores the token in tab-scoped `sessionStorage`.
 
 For a persistent MySQL database set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and
-`SPRING_DATASOURCE_PASSWORD`. The repository's H2 in-memory database is only a local-development
-default. Configure a production schema migration process and use
-`SPRING_JPA_HIBERNATE_DDL_AUTO=validate` in production; automatic `update` is retained for the
-existing development workflow.
+`SPRING_DATASOURCE_PASSWORD`. The default development configuration uses the local MySQL
+instance from `docker-compose.yml`, which creates the database if needed. Configure a production
+schema migration process and use `SPRING_JPA_HIBERNATE_DDL_AUTO=validate` in production;
+automatic `update` is retained for the existing development workflow.
+The application does not fall back to an in-memory database. If MySQL is unavailable or its
+credentials are rejected, startup fails and Maven reports the datasource connection error.
 
 ## UAT and production profiles
 
@@ -79,11 +81,13 @@ and externally managed secrets.
 | `TEACHER` | One school; existing academic and leave operations are school-filtered. |
 | `STUDENT` | One school; existing academic operations are school-filtered. |
 
-- `POST /api/v1/auth/login` accepts `{ "identifier": "<custom ID>", "password": "..." }`.
+- `POST /api/v1/auth/login` accepts `{ "identifier": "<email or custom ID>", "password": "..." }`.
 - `GET /api/v1/auth/me` returns the verified token identity.
 - `POST /api/v1/super-admin/schools` creates a school, its initial ID sequences, profile,
   school menus, and primary admin in one transaction.
 - `GET /api/v1/super-admin/schools` lists registered schools.
+- `PUT /api/v1/super-admin/schools/{schoolId}/admin-password` lets the super-admin reset that
+  school's primary admin password. The new password must be 8–72 characters.
 - `POST /api/v1/admin/members` creates a `TEACHER` or `STUDENT` record and login account.
 - `GET /api/v1/admin/members` lists records belonging to the signed-in admin's school.
 

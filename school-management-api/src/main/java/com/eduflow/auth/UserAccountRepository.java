@@ -10,6 +10,7 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
     Optional<UserAccount> findByUsernameIgnoreCase(String username);
     @EntityGraph(attributePaths = {"teacher", "student", "school"})
     Optional<UserAccount> findByCustomIdIgnoreCase(String customId);
+    Optional<UserAccount> findBySchool_IdAndRole(Long schoolId, UserAccount.Role role);
     boolean existsByUsernameIgnoreCase(String username);
     boolean existsByTeacher_Id(Long teacherId);
 

@@ -49,5 +49,5 @@ public class School {
     public String getCity() { return city; }
     public boolean isActive() { return active; }
 
-    public void deactivate() { this.active = false; }
+    public void setActive(boolean active) { this.active = active; }
 }

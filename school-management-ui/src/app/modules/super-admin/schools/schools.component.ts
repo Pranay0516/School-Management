@@ -17,9 +17,15 @@ export class SchoolsComponent implements OnInit {
   readonly schools = signal<SchoolSummary[]>([]);
   readonly loading = signal(true);
   readonly saving = signal(false);
+  readonly updatingSchoolId = signal<number | null>(null);
   readonly showForm = signal(false);
   readonly formError = signal('');
   readonly lastCreated = signal<CreatedSchool | null>(null);
+  readonly passwordSchool = signal<SchoolSummary | null>(null);
+  readonly passwordAdminId = signal<string | null>(null);
+  readonly passwordSaving = signal(false);
+  readonly passwordError = signal('');
+  readonly passwordSuccess = signal('');
 
   readonly form = this.formBuilder.nonNullable.group({
     schoolName: ['', [Validators.required, Validators.maxLength(120)]],
@@ -28,6 +34,10 @@ export class SchoolsComponent implements OnInit {
     adminName: ['', [Validators.required, Validators.maxLength(120)]],
     adminEmail: ['', [Validators.required, Validators.email, Validators.maxLength(191)]],
     adminPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
+  });
+
+  readonly passwordForm = this.formBuilder.nonNullable.group({
+    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
   });
 
   ngOnInit(): void {
@@ -57,6 +67,62 @@ export class SchoolsComponent implements OnInit {
       error: error => {
         this.formError.set(error.message);
         this.saving.set(false);
+      },
+    });
+  }
+
+  setSchoolActive(school: SchoolSummary, active: boolean): void {
+    if (this.updatingSchoolId() !== null) return;
+
+    this.updatingSchoolId.set(school.schoolId);
+    this.formError.set('');
+    this.api.updateSchoolStatus(school.schoolId, active).subscribe({
+      next: updatedSchool => {
+        this.schools.update(schools =>
+          schools.map(current => current.schoolId === updatedSchool.schoolId ? updatedSchool : current),
+        );
+        this.updatingSchoolId.set(null);
+      },
+      error: error => {
+        this.formError.set(error.message);
+        this.updatingSchoolId.set(null);
+      },
+    });
+  }
+
+  openAdminPasswordEditor(school: SchoolSummary, adminCustomId?: string): void {
+    this.passwordForm.reset();
+    this.passwordSchool.set(school);
+    this.passwordAdminId.set(adminCustomId ?? null);
+    this.passwordError.set('');
+    this.passwordSuccess.set('');
+  }
+
+  closeAdminPasswordEditor(): void {
+    if (this.passwordSaving()) return;
+    this.passwordSchool.set(null);
+    this.passwordForm.reset();
+  }
+
+  changeAdminPassword(): void {
+    const school = this.passwordSchool();
+    if (!school || this.passwordForm.invalid || this.passwordSaving()) {
+      this.passwordForm.markAllAsTouched();
+      return;
+    }
+
+    this.passwordSaving.set(true);
+    this.passwordError.set('');
+    this.api.updateSchoolAdminPassword(school.schoolId, this.passwordForm.controls.password.value).subscribe({
+      next: () => {
+        this.passwordSuccess.set(`Primary admin password updated for ${school.schoolName}.`);
+        this.passwordSchool.set(null);
+        this.passwordForm.reset();
+        this.passwordSaving.set(false);
+      },
+      error: error => {
+        this.passwordError.set(error.message);
+        this.passwordSaving.set(false);
       },
     });
   }

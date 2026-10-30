@@ -92,6 +92,7 @@ export interface SchoolSummary {
   schoolCode: string;
   city: string;
   active: boolean;
+  adminCustomId: string | null;
 }
 
 export interface CreateSchoolRequest {
@@ -103,7 +104,7 @@ export interface CreateSchoolRequest {
   adminPassword: string;
 }
 
-export interface CreatedSchool extends SchoolSummary {
+export interface CreatedSchool extends Omit<SchoolSummary, 'adminCustomId'> {
   adminCustomId: string;
   adminEmail: string;
 }
@@ -424,6 +425,18 @@ export class ApiService {
 
   schools(): Observable<SchoolSummary[]> {
     return this.handle(this.http.get<SchoolSummary[]>(`${this.base}/v1/super-admin/schools`));
+  }
+
+  updateSchoolStatus(schoolId: number, active: boolean): Observable<SchoolSummary> {
+    return this.handle(
+      this.http.put<SchoolSummary>(`${this.base}/v1/super-admin/schools/${schoolId}/status`, { active }),
+    );
+  }
+
+  updateSchoolAdminPassword(schoolId: number, password: string): Observable<void> {
+    return this.handle(
+      this.http.put<void>(`${this.base}/v1/super-admin/schools/${schoolId}/admin-password`, { password }),
+    );
   }
 
   createSchool(request: CreateSchoolRequest): Observable<CreatedSchool> {

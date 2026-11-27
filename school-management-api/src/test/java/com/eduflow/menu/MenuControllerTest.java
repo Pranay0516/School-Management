@@ -1,5 +1,6 @@
 package com.eduflow.menu;
 
+import com.eduflow.subscription.SubscriptionEntitlementService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,11 +22,14 @@ class MenuControllerTest {
     @Mock
     private MenuRepository menus;
 
+    @Mock
+    private SubscriptionEntitlementService entitlements;
+
     private MenuController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new MenuController(menus);
+        controller = new MenuController(menus, entitlements);
     }
 
     @Test

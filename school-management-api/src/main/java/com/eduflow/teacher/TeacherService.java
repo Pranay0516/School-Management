@@ -1,6 +1,8 @@
 package com.eduflow.teacher;
 
 import jakarta.persistence.EntityNotFoundException;
+import com.eduflow.auth.UserAccountRepository;
+import com.eduflow.school.IdentityProofRepository;
 import com.eduflow.school.SchoolIdGenerator;
 import com.eduflow.school.SchoolIdSequence;
 import com.eduflow.school.SchoolDepartmentRepository;
@@ -17,12 +19,17 @@ public class TeacherService {
     private final TeacherRepository repo;
     private final SchoolIdGenerator ids;
     private final SchoolDepartmentRepository departments;
+    private final UserAccountRepository accounts;
+    private final IdentityProofRepository identityProofs;
 
     public TeacherService(
-            TeacherRepository repo, SchoolIdGenerator ids, SchoolDepartmentRepository departments) {
+            TeacherRepository repo, SchoolIdGenerator ids, SchoolDepartmentRepository departments,
+            UserAccountRepository accounts, IdentityProofRepository identityProofs) {
         this.repo = repo;
         this.ids = ids;
         this.departments = departments;
+        this.accounts = accounts;
+        this.identityProofs = identityProofs;
     }
 
     public List<Teacher> findAll(String search) {
@@ -59,15 +66,22 @@ public class TeacherService {
         existing.phone     = incoming.phone;
         existing.email     = incoming.email;
         existing.dateOfBirth = incoming.dateOfBirth != null ? incoming.dateOfBirth : existing.dateOfBirth;
+        existing.qualification = incoming.qualification;
+        existing.joiningDate = incoming.joiningDate != null ? incoming.joiningDate : existing.joiningDate;
+        existing.address = incoming.address;
         existing.status    = incoming.status != null ? incoming.status : existing.status;
         return repo.save(existing);
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!repo.existsById(id)) {
-            throw new EntityNotFoundException("Teacher not found: " + id);
-        }
+        Teacher teacher = repo.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Teacher not found: " + id));
+        accounts.findByTeacher_Id(teacher.id).ifPresent(account -> {
+            identityProofs.deleteByAccount_Id(account.getId());
+            accounts.delete(account);
+            accounts.flush();
+        });
         repo.deleteById(id);
     }
 

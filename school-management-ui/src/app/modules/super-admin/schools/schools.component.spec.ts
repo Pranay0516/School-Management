@@ -3,6 +3,28 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { SchoolsComponent } from './schools.component';
 
+function fillValidSchoolForm(
+  component: SchoolsComponent,
+  subdomain = 'north-school',
+  adminPassword = 'School8!',
+): void {
+  component.form.setValue({
+    schoolName: 'North School',
+    schoolCode: 'NS01',
+    subdomain,
+    city: 'Pune',
+    adminName: 'Alex Admin',
+    adminEmail: 'admin@north.example',
+    adminPassword,
+    adminPhone: '555-0101',
+    adminGovernmentIdType: 'AADHAAR',
+    adminGovernmentIdNumber: '123456789012',
+  });
+  component.selectedIdentityProof.set(
+    new File(['%PDF-1.4 test'], 'admin-proof.pdf', { type: 'application/pdf' }),
+  );
+}
+
 describe('SchoolsComponent', () => {
   let http: HttpTestingController;
 
@@ -68,21 +90,15 @@ describe('SchoolsComponent', () => {
 
     const component = fixture.componentInstance;
     component.openCreate();
-    component.form.setValue({
-      schoolName: 'North School',
-      schoolCode: 'NS01',
-      subdomain: 'north-school',
-      city: 'Pune',
-      adminName: 'Alex Admin',
-      adminEmail: 'admin@north.example',
-      adminPassword: 'School8!',
-    });
+    fillValidSchoolForm(component);
     component.createSchool();
 
     const request = http.expectOne('http://localhost:8080/api/v1/super-admin/schools');
     expect(request.request.method).toBe('POST');
-    expect(request.request.body.schoolCode).toBe('NS01');
-    expect(request.request.body.subdomain).toBe('north-school');
+    expect(request.request.body).toBeInstanceOf(FormData);
+    const formData = request.request.body as FormData;
+    expect(formData.get('identityProof')).toBeInstanceOf(File);
+    expect(formData.get('school')).toBeInstanceOf(Blob);
     request.flush({
       schoolId: 1,
       schoolName: 'North School',
@@ -101,22 +117,14 @@ describe('SchoolsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('north-school.skoolversa.in');
   });
 
-  it('uploads the optional logo as part of school creation', async () => {
+  it('uploads the logo and required admin proof as part of school creation', async () => {
     const fixture = TestBed.createComponent(SchoolsComponent);
     fixture.detectChanges();
     http.expectOne('http://localhost:8080/api/v1/super-admin/schools').flush([]);
 
     const component = fixture.componentInstance;
     component.openCreate();
-    component.form.setValue({
-      schoolName: 'North School',
-      schoolCode: 'NS01',
-      subdomain: 'north-school',
-      city: 'Pune',
-      adminName: 'Alex Admin',
-      adminEmail: 'admin@north.example',
-      adminPassword: 'School8!',
-    });
+    fillValidSchoolForm(component);
     const logo = new File(['png-data'], 'school-logo.png', { type: 'image/png' });
     component.selectedLogo.set(logo);
     component.createSchool();
@@ -126,6 +134,7 @@ describe('SchoolsComponent', () => {
     const formData = request.request.body as FormData;
     expect(formData.get('logo')).toBeInstanceOf(File);
     expect((formData.get('logo') as File).name).toBe('school-logo.png');
+    expect(formData.get('identityProof')).toBeInstanceOf(File);
     expect((formData.get('school') as Blob).type).toBe('application/json');
     expect((formData.get('school') as Blob).size).toBeGreaterThan(0);
     request.flush({
@@ -210,15 +219,7 @@ describe('SchoolsComponent', () => {
 
     const component = fixture.componentInstance;
     component.openCreate();
-    component.form.setValue({
-      schoolName: 'North School',
-      schoolCode: 'NS01',
-      subdomain: 'north-',
-      city: 'Pune',
-      adminName: 'Alex Admin',
-      adminEmail: 'admin@north.example',
-      adminPassword: 'School8!',
-    });
+    fillValidSchoolForm(component, 'north-');
     component.createSchool();
 
     expect(component.form.controls.subdomain.invalid).toBe(true);
@@ -232,15 +233,7 @@ describe('SchoolsComponent', () => {
 
     const component = fixture.componentInstance;
     component.openCreate();
-    component.form.setValue({
-      schoolName: 'North School',
-      schoolCode: 'NS01',
-      subdomain: 'north-school',
-      city: 'Pune',
-      adminName: 'Alex Admin',
-      adminEmail: 'admin@north.example',
-      adminPassword: 'short7!',
-    });
+    fillValidSchoolForm(component, 'north-school', 'short7!');
     component.createSchool();
     fixture.detectChanges();
 

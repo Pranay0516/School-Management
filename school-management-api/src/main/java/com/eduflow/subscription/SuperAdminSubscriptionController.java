@@ -4,6 +4,7 @@ import com.eduflow.subscription.SubscriptionDtos.AssignRequest;
 import com.eduflow.subscription.SubscriptionDtos.CreateEnquiryRequest;
 import com.eduflow.subscription.SubscriptionDtos.EnquiryStatusRequest;
 import com.eduflow.subscription.SubscriptionDtos.EnquiryView;
+import com.eduflow.subscription.SubscriptionDtos.EntitlementsRequest;
 import com.eduflow.subscription.SubscriptionDtos.PlanView;
 import com.eduflow.subscription.SubscriptionDtos.StatusRequest;
 import com.eduflow.subscription.SubscriptionDtos.SubscriptionView;
@@ -54,6 +55,13 @@ public class SuperAdminSubscriptionController {
             @PathVariable Long schoolId,
             @Valid @RequestBody StatusRequest request) {
         return subscriptions.updateStatus(schoolId, request.status());
+    }
+
+    @PutMapping("/schools/{schoolId}/subscription/entitlements")
+    public SubscriptionView updateEntitlements(
+            @PathVariable Long schoolId,
+            @Valid @RequestBody EntitlementsRequest request) {
+        return subscriptions.updateEntitlements(schoolId, request);
     }
 
     @GetMapping("/custom-plan-enquiries")

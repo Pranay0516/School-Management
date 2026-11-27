@@ -33,7 +33,8 @@ export class MenuManagementComponent implements OnInit {
 
   canToggle(menu: MenuConfiguration): boolean {
     const role = this.selectedRole();
-    return menu.allowedRoles.includes(role)
+    return menu.featureAvailable
+      && menu.allowedRoles.includes(role)
       && !(menu.title === 'Menu Management' && role === 'ADMIN');
   }
 

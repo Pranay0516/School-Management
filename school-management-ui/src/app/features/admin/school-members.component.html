@@ -4,6 +4,7 @@
       <p class="members-eyebrow">SCHOOL ADMINISTRATION</p>
       <h2>Onboard a member</h2>
       <p>Create a Teacher or Student account for your school. The school ID is assigned automatically.</p>
+      <p>Government ID numbers are not retained; only the last four characters are stored.</p>
     </header>
 
     @if (lastCreated(); as created) {
@@ -17,7 +18,7 @@
     <form [formGroup]="form" (ngSubmit)="createMember()">
       <div class="members-form-grid">
         <label>Role
-          <select formControlName="role">
+          <select formControlName="role" (change)="updateRoleValidators()">
             <option value="TEACHER">Teacher</option>
             <option value="STUDENT">Student</option>
           </select>
@@ -32,26 +33,79 @@
           <input type="password" formControlName="password" autocomplete="new-password" minlength="12" maxlength="72" />
           <small>12–72 characters</small>
         </label>
-        <label>Class
+        <label>Assigned class
           <input formControlName="className" placeholder="e.g. Class 8" />
         </label>
         @if (form.controls.role.value === 'TEACHER') {
           <label>Subject
             <input formControlName="subject" />
           </label>
+          <label>Department
+            <select formControlName="department">
+              <option value="">Unassigned</option>
+              @for (department of departments(); track department.id) {
+                <option [value]="department.name">{{ department.name }}</option>
+              }
+            </select>
+          </label>
+          <label>Date of birth
+            <input type="date" formControlName="dateOfBirth" />
+          </label>
+          <label>Qualification
+            <input formControlName="qualification" />
+          </label>
+          <label>Joining date
+            <input type="date" formControlName="joiningDate" />
+          </label>
+          <label>Address
+            <input formControlName="address" />
+          </label>
         } @else {
+          <label>Date of birth
+            <input type="date" formControlName="dateOfBirth" />
+          </label>
+          <label>Gender
+            <select formControlName="gender">
+              <option value="">Prefer not to say</option>
+              <option value="FEMALE">Female</option>
+              <option value="MALE">Male</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </label>
           <label>Section
             <input formControlName="section" />
           </label>
           <label>Parent / guardian
             <input formControlName="parentName" />
           </label>
+          <label>Relationship to student
+            <input formControlName="parentRelationship" placeholder="e.g. Mother, Father, Guardian" />
+          </label>
           <label>Parent phone
             <input formControlName="parentPhone" />
           </label>
+          <label>Home address
+            <input formControlName="address" />
+          </label>
         }
-        <label>Phone
+        <label>Contact phone
           <input type="tel" formControlName="phone" autocomplete="tel" />
+        </label>
+        <label>Government ID type
+          <select formControlName="governmentIdType">
+            <option value="" disabled>Select ID type</option>
+            @for (idType of governmentIdTypes; track idType.code) {
+              <option [value]="idType.code">{{ idType.label }}</option>
+            }
+          </select>
+        </label>
+        <label>Government ID number
+          <input type="password" formControlName="governmentIdNumber" autocomplete="off" maxlength="32" />
+          <small>Only the last four characters are retained.</small>
+        </label>
+        <label>Government ID proof (PDF, JPEG, or PNG; max 5 MB)
+          <input type="file" accept="application/pdf,image/jpeg,image/png" (change)="selectIdentityProof($event)" />
+          @if (identityProof(); as proof) { <small>{{ proof.name }}</small> }
         </label>
       </div>
       <button class="members-submit" type="submit" [disabled]="saving()">
@@ -67,7 +121,7 @@
       <p>Only accounts and records assigned to your school are listed here.</p>
     </header>
     <div class="members-table" aria-live="polite">
-      <div class="members-table-head"><span>Custom ID</span><span>Login username</span><span>Name</span><span>Role</span><span>Class / subject</span></div>
+      <div class="members-table-head"><span>Custom ID</span><span>Login username</span><span>Name</span><span>Role</span><span>Class / subject</span><span>Government ID</span><span>Proof</span></div>
       @if (loading()) {
         <p class="members-empty">Loading members…</p>
       } @else if (members().length === 0) {
@@ -80,6 +134,8 @@
             <span>{{ member.name }}</span>
             <span>{{ member.role }}</span>
             <span>{{ member.role === 'TEACHER' ? member.subject : member.className }}</span>
+            <span>{{ member.maskedGovernmentId || '—' }}</span>
+            <button type="button" class="members-submit" (click)="downloadProof(member)">Download proof</button>
           </div>
         }
       }

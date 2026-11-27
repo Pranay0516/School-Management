@@ -11,6 +11,8 @@ describe('MenuManagementComponent', () => {
       active: true,
       roles: ['ADMIN', 'TEACHER'],
       allowedRoles: ['ADMIN', 'TEACHER'],
+      feature: 'STUDENT_MANAGEMENT',
+      featureAvailable: true,
     },
     {
       id: 2,
@@ -18,6 +20,8 @@ describe('MenuManagementComponent', () => {
       active: true,
       roles: ['ADMIN'],
       allowedRoles: ['ADMIN'],
+      feature: null,
+      featureAvailable: true,
     },
   ];
 
@@ -33,6 +37,10 @@ describe('MenuManagementComponent', () => {
 
     expect(fixture.componentInstance.menus()).toEqual(menus);
     expect(fixture.componentInstance.canToggle(menus[1])).toBe(false);
+    expect(fixture.componentInstance.canToggle({
+      ...menus[0],
+      featureAvailable: false,
+    })).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Choose menus for each role');
   });
 

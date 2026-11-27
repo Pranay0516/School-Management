@@ -39,19 +39,25 @@
                   <th scope="row">
                     <span class="menu-name">{{ menu.title }}</span>
                     <span class="access-summary">
-                      {{ canToggle(menu) ? 'Available to this role' : 'Not available to this role' }}
+                      @if (!menu.featureAvailable) {
+                        Not included in this school’s active plan
+                      } @else {
+                        {{ canToggle(menu) ? 'Available to this role' : 'Not available to this role' }}
+                      }
                     </span>
                   </th>
                   <td>
                     <label class="permission-control">
                       <input
                         type="checkbox"
-                        [checked]="isVisible(menu)"
+                        [checked]="menu.featureAvailable && isVisible(menu)"
                         [disabled]="!canToggle(menu) || savingMenuId() !== null"
                         [attr.aria-label]="'Show ' + menu.title + ' for ' + (selectedRole() | titlecase)"
                         (change)="toggle(menu)">
                       <span class="permission-check" aria-hidden="true"></span>
-                      <span class="visibility-state">{{ isVisible(menu) ? 'Shown' : 'Hidden' }}</span>
+                      <span class="visibility-state">
+                        {{ !menu.featureAvailable ? 'Plan restricted' : isVisible(menu) ? 'Shown' : 'Hidden' }}
+                      </span>
                     </label>
                   </td>
                 </tr>
@@ -63,7 +69,7 @@
 
       <footer class="permissions-note">
         <span class="note-icon" aria-hidden="true">i</span>
-        <p>These settings control navigation visibility only. Access permissions are unchanged. Menu Management stays visible to admins.</p>
+        <p>These settings control navigation visibility only. Plan restrictions take priority and cannot be bypassed here. Menu Management stays visible to admins.</p>
       </footer>
     </section>
   </article>

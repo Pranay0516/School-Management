@@ -11,9 +11,12 @@ import com.eduflow.teacher.TeacherRepository;
 import com.eduflow.student.Student;
 import com.eduflow.student.StudentRepository;
 import com.eduflow.tenant.TenantContext;
+import com.eduflow.subscription.SubscriptionEntitlementService;
+import com.eduflow.subscription.PlanFeature;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.security.access.AccessDeniedException;
@@ -21,6 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import java.time.LocalDate;
 
 import java.util.List;
 import java.util.Map;
@@ -40,6 +44,8 @@ public class SchoolOnboardingService {
     private final SchoolDepartmentRepository departments;
     private final StudentRepository students;
     private final SchoolBrandingService branding;
+    private final SubscriptionEntitlementService entitlements;
+    private final IdentityProofService identityProofs;
 
     public SchoolOnboardingService(
             SchoolRepository schools,
@@ -52,7 +58,9 @@ public class SchoolOnboardingService {
             TeacherRepository teachers,
             SchoolDepartmentRepository departments,
             StudentRepository students,
-            SchoolBrandingService branding) {
+            SchoolBrandingService branding,
+            SubscriptionEntitlementService entitlements,
+            IdentityProofService identityProofs) {
         this.schools = schools;
         this.sequences = sequences;
         this.ids = ids;
@@ -64,15 +72,13 @@ public class SchoolOnboardingService {
         this.departments = departments;
         this.students = students;
         this.branding = branding;
+        this.entitlements = entitlements;
+        this.identityProofs = identityProofs;
     }
 
     @Transactional
-    public SchoolCreated createSchool(CreateSchoolRequest request) {
-        return createSchool(request, null);
-    }
-
-    @Transactional
-    public SchoolCreated createSchool(CreateSchoolRequest request, MultipartFile logo) {
+    public SchoolCreated createSchool(
+            CreateSchoolRequest request, MultipartFile logo, MultipartFile adminIdentityProof) {
         String code = request.schoolCode().trim().toUpperCase();
         String subdomain = normalizeSubdomain(request.subdomain());
         if (schools.existsByCodeIgnoreCase(code)) {
@@ -96,6 +102,9 @@ public class SchoolOnboardingService {
                 adminEmail, customId, adminEmail,
                 passwordEncoder.encode(request.adminPassword()),
                 UserAccount.Role.ADMIN, request.adminName().trim(), school, null, null));
+        primaryAdmin.setPhone(request.adminPhone().trim());
+        identityProofs.save(primaryAdmin, request.adminGovernmentIdType(),
+                request.adminGovernmentIdNumber(), adminIdentityProof);
 
         SchoolProfile profile = new SchoolProfile();
         profile.schoolName = school.getName();
@@ -154,7 +163,7 @@ public class SchoolOnboardingService {
     }
 
     @Transactional
-    public MemberCreated createMember(CreateMemberRequest request) {
+    public MemberCreated createMember(CreateMemberRequest request, MultipartFile identityProof) {
         Long schoolId = TenantContext.requireSchoolId();
         School school = schools.findByIdAndActiveTrue(schoolId)
                 .orElseThrow(() -> new EntityNotFoundException("School not found or inactive."));
@@ -163,6 +172,16 @@ public class SchoolOnboardingService {
             throw new IllegalArgumentException("That login email is already in use.");
         }
         SchoolIdSequence.MemberRole sequenceRole = request.parsedRole();
+        if (sequenceRole == SchoolIdSequence.MemberRole.TEACHER) {
+            entitlements.assertFeatureEnabled(schoolId, PlanFeature.STAFF_MANAGEMENT);
+            requireTeacherDetails(request);
+        }
+        if (sequenceRole == SchoolIdSequence.MemberRole.STUDENT) {
+            entitlements.assertFeatureEnabled(schoolId, PlanFeature.STUDENT_MANAGEMENT);
+            entitlements.assertStudentCapacity(schoolId, () -> students.countByStatus("ACTIVE"));
+            requireStudentDetails(request);
+        }
+        requirePhoneAndIdentity(request.phone(), request.governmentIdType(), request.governmentIdNumber());
         String customId = ids.nextId(schoolId, sequenceRole);
         String hashedPassword = passwordEncoder.encode(request.password());
         if (sequenceRole == SchoolIdSequence.MemberRole.TEACHER) {
@@ -175,10 +194,17 @@ public class SchoolOnboardingService {
             teacher.subject = request.subject();
             teacher.department = request.department();
             teacher.className = request.className();
+            teacher.dateOfBirth = request.dateOfBirth();
+            teacher.qualification = request.qualification();
+            teacher.joiningDate = request.joiningDate();
+            teacher.address = request.address();
             teacher.setSchool(school);
             Teacher saved = teachers.save(teacher);
             UserAccount account = accounts.save(new UserAccount(email, customId, email,
                     hashedPassword, UserAccount.Role.TEACHER, request.name().trim(), school, saved, null));
+            account.setPhone(request.phone().trim());
+            identityProofs.save(account, request.governmentIdType(),
+                    request.governmentIdNumber(), identityProof);
             return new MemberCreated(account.getCustomId(), account.getUsername(), account.getRole(),
                     request.name().trim(), email);
         }
@@ -190,15 +216,51 @@ public class SchoolOnboardingService {
             student.className = request.className();
             student.section = request.section();
             student.parentName = request.parentName();
+            student.parentRelationship = request.parentRelationship();
             student.parentPhone = request.parentPhone();
+            student.dateOfBirth = request.dateOfBirth();
+            student.gender = request.gender();
+            student.address = request.address();
             student.setSchool(school);
             Student saved = students.save(student);
             UserAccount account = accounts.save(new UserAccount(email, customId, email,
                     hashedPassword, UserAccount.Role.STUDENT, request.name().trim(), school, null, saved));
+            account.setPhone(request.phone().trim());
+            identityProofs.save(account, request.governmentIdType(),
+                    request.governmentIdNumber(), identityProof);
             return new MemberCreated(account.getCustomId(), account.getUsername(), account.getRole(),
                     request.name().trim(), email);
         }
         throw new AccessDeniedException("School admins can only onboard teachers and students.");
+    }
+
+    private static void requirePhoneAndIdentity(
+            String phone, GovernmentIdType idType, String idNumber) {
+        if (phone == null || phone.isBlank()) {
+            throw new IllegalArgumentException("A contact phone number is required.");
+        }
+        if (idType == null || idNumber == null || idNumber.isBlank()) {
+            throw new IllegalArgumentException("Government ID type and number are required.");
+        }
+    }
+
+    private static void requireTeacherDetails(CreateMemberRequest request) {
+        if (request.subject() == null || request.subject().isBlank()) {
+            throw new IllegalArgumentException("Teacher subject is required.");
+        }
+    }
+
+    private static void requireStudentDetails(CreateMemberRequest request) {
+        if (request.dateOfBirth() == null) {
+            throw new IllegalArgumentException("Student date of birth is required.");
+        }
+        if (request.parentName() == null || request.parentName().isBlank()
+                || request.parentPhone() == null || request.parentPhone().isBlank()) {
+            throw new IllegalArgumentException("Parent or guardian name and phone are required for students.");
+        }
+        if (request.address() == null || request.address().isBlank()) {
+            throw new IllegalArgumentException("Student address is required.");
+        }
     }
 
     private void validateDepartment(String departmentName, Long schoolId) {
@@ -210,22 +272,32 @@ public class SchoolOnboardingService {
 
     @Transactional(readOnly = true)
     public List<MemberSummary> listMembers() {
-        TenantContext.requireSchoolId();
+        Long schoolId = TenantContext.requireSchoolId();
         List<MemberSummary> members = new java.util.ArrayList<>();
-        Map<Long, String> teacherUsernames = accounts.findAllByRole(UserAccount.Role.TEACHER).stream()
-                .filter(account -> account.getTeacher() != null)
-                .collect(Collectors.toMap(account -> account.getTeacher().getId(),
-                        UserAccount::getUsername, (first, ignored) -> first));
-        Map<Long, String> studentUsernames = accounts.findAllByRole(UserAccount.Role.STUDENT).stream()
-                .filter(account -> account.getStudent() != null)
-                .collect(Collectors.toMap(account -> account.getStudent().id,
-                        UserAccount::getUsername, (first, ignored) -> first));
-        teachers.findAll().forEach(teacher -> members.add(new MemberSummary(
-                teacher.employeeId, teacherUsernames.get(teacher.id), "TEACHER",
-                teacher.name, teacher.email, teacher.subject, teacher.className)));
-        students.findAll().forEach(student -> members.add(new MemberSummary(
-                student.admissionNo, studentUsernames.get(student.id), "STUDENT",
-                student.name, student.email, null, student.className)));
+        Map<String, IdentityProofService.IdentityMetadata> identities =
+                identityProofs.metadataForSchool(schoolId);
+        if (entitlements.isFeatureEnabled(schoolId, PlanFeature.STAFF_MANAGEMENT)) {
+            Map<Long, String> teacherUsernames = accounts.findAllByRole(UserAccount.Role.TEACHER).stream()
+                    .filter(account -> account.getTeacher() != null)
+                    .collect(Collectors.toMap(account -> account.getTeacher().getId(),
+                            UserAccount::getUsername, (first, ignored) -> first));
+            teachers.findAll().forEach(teacher -> members.add(new MemberSummary(
+                    teacher.employeeId, teacherUsernames.get(teacher.id), "TEACHER",
+                    teacher.name, teacher.email, teacher.subject, teacher.className,
+                    identities.get(teacher.employeeId) == null ? null
+                            : identities.get(teacher.employeeId).maskedId())));
+        }
+        if (entitlements.isFeatureEnabled(schoolId, PlanFeature.STUDENT_MANAGEMENT)) {
+            Map<Long, String> studentUsernames = accounts.findAllByRole(UserAccount.Role.STUDENT).stream()
+                    .filter(account -> account.getStudent() != null)
+                    .collect(Collectors.toMap(account -> account.getStudent().id,
+                            UserAccount::getUsername, (first, ignored) -> first));
+            students.findAll().forEach(student -> members.add(new MemberSummary(
+                    student.admissionNo, studentUsernames.get(student.id), "STUDENT",
+                    student.name, student.email, null, student.className,
+                    identities.get(student.admissionNo) == null ? null
+                            : identities.get(student.admissionNo).maskedId())));
+        }
         return members.stream().sorted(java.util.Comparator.comparing(MemberSummary::customId)).toList();
     }
 
@@ -265,7 +337,10 @@ public class SchoolOnboardingService {
             @NotBlank @Size(max = 120) String city,
             @NotBlank @Size(max = 120) String adminName,
             @NotBlank @Email @Size(max = 191) String adminEmail,
-            @NotBlank @Size(min = 8, max = 72) String adminPassword) {}
+            @NotBlank @Size(min = 8, max = 72) String adminPassword,
+            @NotBlank @Size(max = 32) String adminPhone,
+            @NotNull GovernmentIdType adminGovernmentIdType,
+            @NotBlank @Size(min = 4, max = 32) String adminGovernmentIdNumber) {}
 
     public record CreateMemberRequest(
             @NotBlank @Size(max = 120) String name,
@@ -275,10 +350,18 @@ public class SchoolOnboardingService {
             String phone,
             String subject,
             String department,
-            @NotBlank String className,
+            String className,
             String section,
             String parentName,
-            String parentPhone) {
+            String parentPhone,
+            LocalDate dateOfBirth,
+            String gender,
+            String parentRelationship,
+            String address,
+            String qualification,
+            LocalDate joiningDate,
+            @NotNull GovernmentIdType governmentIdType,
+            @NotBlank @Size(min = 4, max = 32) String governmentIdNumber) {
         public SchoolIdSequence.MemberRole parsedRole() {
             try {
                 return SchoolIdSequence.MemberRole.valueOf(role.toUpperCase());
@@ -300,5 +383,5 @@ public class SchoolOnboardingService {
             String customId, String username, UserAccount.Role role, String name, String email) {}
     public record MemberSummary(
             String customId, String username, String role, String name, String email,
-            String subject, String className) {}
+            String subject, String className, String maskedGovernmentId) {}
 }

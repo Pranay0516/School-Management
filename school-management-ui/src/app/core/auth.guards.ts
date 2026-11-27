@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AccountRole, AuthService } from './auth.service';
+import { ApiService } from './api.service';
 
 export const authGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
@@ -23,5 +24,16 @@ export const roleGuard: CanActivateFn = route => {
     user && (!allowedRoles || allowedRoles.includes(user.role))
       ? true
       : router.createUrlTree(['/']),
+  ));
+};
+
+export const planMenuGuard: CanActivateFn = route => {
+  const menuTitle = route.data['planMenu'] as string | undefined;
+  if (!menuTitle) return true;
+
+  const api = inject(ApiService);
+  const router = inject(Router);
+  return api.myMenuAccess().pipe(map(menus =>
+    menus.includes(menuTitle) ? true : router.createUrlTree(['/']),
   ));
 };

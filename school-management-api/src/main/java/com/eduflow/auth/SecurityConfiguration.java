@@ -15,12 +15,16 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationFilter;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
 import java.util.List;
+import com.eduflow.subscription.PlanFeatureAccessFilter;
+import com.eduflow.subscription.SubscriptionEntitlementService;
 
 @Configuration
 @EnableWebSecurity
@@ -68,7 +72,8 @@ public class SecurityConfiguration {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             DaoAuthenticationProvider authenticationProvider,
-            org.springframework.core.convert.converter.Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter) throws Exception {
+            org.springframework.core.convert.converter.Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter,
+            PlanFeatureAccessFilter planFeatureAccessFilter) throws Exception {
         http
                 .cors(cors -> {})
                 .csrf(csrf -> csrf.disable())
@@ -92,6 +97,21 @@ public class SecurityConfiguration {
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
                         jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
+        http.addFilterAfter(planFeatureAccessFilter, BearerTokenAuthenticationFilter.class);
         return http.build();
+    }
+
+    @Bean
+    public PlanFeatureAccessFilter planFeatureAccessFilter(
+            SubscriptionEntitlementService entitlements) {
+        return new PlanFeatureAccessFilter(entitlements);
+    }
+
+    @Bean
+    public FilterRegistrationBean<PlanFeatureAccessFilter> planFeatureFilterRegistration(
+            PlanFeatureAccessFilter filter) {
+        FilterRegistrationBean<PlanFeatureAccessFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 }

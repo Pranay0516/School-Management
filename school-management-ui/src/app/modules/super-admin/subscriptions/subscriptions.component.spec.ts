@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { SchoolSubscription } from '../../../core/api.service';
 import { SubscriptionsComponent } from './subscriptions.component';
 
 describe('SubscriptionsComponent', () => {
@@ -52,6 +53,33 @@ describe('SubscriptionsComponent', () => {
     expect(component.actionSuccess()).toContain('pending');
   });
 
+  it('saves per-school student limits and feature overrides', () => {
+    const fixture = TestBed.createComponent(SubscriptionsComponent);
+    fixture.detectChanges();
+    flushWorkspace();
+
+    const component = fixture.componentInstance;
+    const assigned = subscription();
+    component.subscriptions.set([assigned]);
+    component.openEntitlements(assigned);
+    component.entitlementStudentCount = 180;
+    component.enabledFeatureCodes = ['STUDENT_MANAGEMENT', 'ATTENDANCE'];
+    component.saveEntitlements();
+
+    const request = http.expectOne(
+      'http://localhost:8080/api/v1/super-admin/schools/3/subscription/entitlements',
+    );
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      studentCount: 180,
+      featureCodes: ['STUDENT_MANAGEMENT', 'ATTENDANCE'],
+    });
+    request.flush({ ...assigned, studentCount: 180, enabledFeatures: ['STUDENT_MANAGEMENT', 'ATTENDANCE'] });
+
+    expect(component.subscriptions()[0].studentCount).toBe(180);
+    expect(component.editingEntitlements()).toBeNull();
+  });
+
   it('submits a custom plan enquiry and displays it in the enquiries tab', () => {
     const fixture = TestBed.createComponent(SubscriptionsComponent);
     fixture.detectChanges();
@@ -93,6 +121,7 @@ describe('SubscriptionsComponent', () => {
         currency: 'INR',
         minimumStudents: 100,
         features: ['Attendance Management'],
+        featureOptions: [],
       },
       {
         code: 'STANDARD',
@@ -102,6 +131,22 @@ describe('SubscriptionsComponent', () => {
         currency: 'INR',
         minimumStudents: 100,
         features: ['Transport Management'],
+        featureOptions: [
+          {
+            code: 'STUDENT_MANAGEMENT',
+            label: 'Student management',
+            description: 'Student accounts.',
+            includedByDefault: true,
+            availableInApp: true,
+          },
+          {
+            code: 'ATTENDANCE',
+            label: 'Attendance',
+            description: 'Track attendance.',
+            includedByDefault: true,
+            availableInApp: true,
+          },
+        ],
       },
       {
         code: 'PREMIUM',
@@ -111,6 +156,7 @@ describe('SubscriptionsComponent', () => {
         currency: 'INR',
         minimumStudents: 100,
         features: ['AI Mock Test'],
+        featureOptions: [],
       },
       {
         code: 'CUSTOM',
@@ -120,6 +166,7 @@ describe('SubscriptionsComponent', () => {
         currency: 'INR',
         minimumStudents: 100,
         features: ['Custom integrations'],
+        featureOptions: [],
       },
     ]);
     http.expectOne('http://localhost:8080/api/v1/super-admin/schools').flush([
@@ -137,7 +184,7 @@ describe('SubscriptionsComponent', () => {
     http.expectOne('http://localhost:8080/api/v1/super-admin/custom-plan-enquiries').flush([]);
   }
 
-  function subscription() {
+  function subscription(): SchoolSubscription {
     return {
       id: 2,
       schoolId: 3,
@@ -149,6 +196,8 @@ describe('SubscriptionsComponent', () => {
       estimatedMonthlyTotal: 14000,
       currency: 'INR',
       status: 'PENDING',
+      featureOverridesConfigured: false,
+      enabledFeatures: ['STUDENT_MANAGEMENT', 'ATTENDANCE', 'SMS_NOTIFICATIONS'],
       createdAt: '2026-11-27T00:00:00Z',
       updatedAt: '2026-11-27T00:00:00Z',
     };

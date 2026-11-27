@@ -1,5 +1,7 @@
 package com.eduflow.menu;
 
+import com.eduflow.subscription.PlanFeature;
+import com.eduflow.subscription.SubscriptionEntitlementService;
 import com.eduflow.tenant.TenantContext;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
@@ -25,24 +27,31 @@ import java.util.Set;
 @RequestMapping("/api/menus")
 public class MenuController {
     private final MenuRepository menus;
+    private final SubscriptionEntitlementService entitlements;
 
-    public MenuController(MenuRepository menus) {
+    public MenuController(MenuRepository menus, SubscriptionEntitlementService entitlements) {
         this.menus = menus;
+        this.entitlements = entitlements;
     }
 
     @GetMapping
     @Transactional
     public List<MenuConfiguration> all() {
-        return ensureCatalog();
+        Set<PlanFeature> enabledFeatures = entitlements.enabledFeatures(TenantContext.requireSchoolId());
+        return ensureCatalog().stream()
+                .map(menu -> withFeatureAvailability(menu, enabledFeatures))
+                .toList();
     }
 
     @GetMapping("/my-access")
     @Transactional
     public List<String> myAccess(Authentication authentication) {
         String role = schoolRole(authentication);
+        Set<PlanFeature> enabledFeatures = entitlements.enabledFeatures(TenantContext.requireSchoolId());
         return ensureCatalog().stream()
                 .filter(MenuConfiguration::active)
                 .filter(menu -> menu.roles().contains(role))
+                .filter(menu -> menu.feature() == null || enabledFeatures.contains(menu.feature()))
                 .map(MenuConfiguration::title)
                 .toList();
     }
@@ -71,7 +80,7 @@ public class MenuController {
         }
         menu.roles = roles;
         menus.save(menu);
-        return configuration(menu, definition);
+        return configuration(menu, definition, true);
     }
 
     private List<MenuConfiguration> ensureCatalog() {
@@ -91,7 +100,7 @@ public class MenuController {
                 menu.roles = roles;
                 menu = menus.save(menu);
             }
-            result.add(configuration(menu, definition));
+            result.add(configuration(menu, definition, true));
         }
         return result;
     }
@@ -108,9 +117,18 @@ public class MenuController {
         return menus.save(menu);
     }
 
-    private static MenuConfiguration configuration(Menu menu, MenuCatalog.Definition definition) {
+    private MenuConfiguration withFeatureAvailability(
+            MenuConfiguration menu, Set<PlanFeature> enabledFeatures) {
+        boolean available = menu.feature() == null || enabledFeatures.contains(menu.feature());
+        return new MenuConfiguration(menu.id(), menu.title(), menu.active(),
+                menu.roles(), menu.allowedRoles(), menu.feature(), available);
+    }
+
+    private static MenuConfiguration configuration(
+            Menu menu, MenuCatalog.Definition definition, boolean featureAvailable) {
         return new MenuConfiguration(menu.id, menu.title, menu.active,
-                Set.copyOf(menu.roles), definition.allowedRoles());
+                Set.copyOf(menu.roles), definition.allowedRoles(),
+                definition.feature(), featureAvailable);
     }
 
     private static MenuCatalog.Definition definition(String title) {
@@ -134,7 +152,8 @@ public class MenuController {
     }
 
     public record MenuConfiguration(
-            Long id, String title, boolean active, Set<String> roles, Set<String> allowedRoles) {}
+            Long id, String title, boolean active, Set<String> roles, Set<String> allowedRoles,
+            PlanFeature feature, boolean featureAvailable) {}
 
     public record MenuVisibilityRequest(
             @NotBlank @Pattern(regexp = "ADMIN|TEACHER|STUDENT|PARENT") String role,

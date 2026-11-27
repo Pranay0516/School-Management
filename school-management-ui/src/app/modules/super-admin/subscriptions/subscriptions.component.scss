@@ -599,6 +599,67 @@ tbody th small {
   justify-content: center;
 }
 
+.dialog-card.entitlements-dialog {
+  width: min(100%, 760px);
+}
+
+.entitlement-list {
+  display: grid;
+  max-height: 42vh;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.dialog-card label.entitlement-option {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 11px;
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.dialog-card .entitlement-option > input[type="checkbox"] {
+  width: 16px;
+  min-height: 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--primary);
+}
+
+.entitlement-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.entitlement-copy strong {
+  color: var(--text);
+  font-size: 11px;
+}
+
+.dialog-card .entitlement-option small {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.dialog-card .entitlement-option small.planned-feature {
+  color: var(--warning);
+}
+
+.plan-default {
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 9%, var(--surface));
+  color: var(--primary);
+  font-size: 8px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 @media (max-width: 1150px) {
   .plans-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

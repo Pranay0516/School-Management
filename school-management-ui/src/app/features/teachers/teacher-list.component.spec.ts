@@ -46,16 +46,17 @@ describe('TeacherListComponent', () => {
       status: 'ACTIVE',
     };
     component.newPassword = 'StrongPassword123';
+    component.identityDraft = { governmentIdType: 'PAN', governmentIdNumber: 'ABC1234567' };
+    component.identityProof = new File(['%PDF-1.4 test'], 'proof.pdf', { type: 'application/pdf' });
     component.save();
 
     const request = http.expectOne(`${API_BASE_URL}/v1/admin/members`);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toMatchObject({
-      name: 'Jamie Teacher',
-      email: 'jamie@example.test',
-      password: 'StrongPassword123',
-      role: 'TEACHER',
-    });
+    expect(request.request.body).toBeInstanceOf(FormData);
+    const formData = request.request.body as FormData;
+    expect(formData.get('identityProof')).toBeInstanceOf(File);
+    expect(formData.get('member')).toBeInstanceOf(Blob);
+    expect((formData.get('member') as Blob).type).toBe('application/json');
     request.flush({
       customId: 'DEMO101-TCH-1001',
       username: 'jamie@example.test',

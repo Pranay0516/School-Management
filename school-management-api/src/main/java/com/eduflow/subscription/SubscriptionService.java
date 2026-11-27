@@ -5,6 +5,8 @@ import com.eduflow.school.SchoolRepository;
 import com.eduflow.subscription.SubscriptionDtos.AssignRequest;
 import com.eduflow.subscription.SubscriptionDtos.CreateEnquiryRequest;
 import com.eduflow.subscription.SubscriptionDtos.EnquiryView;
+import com.eduflow.subscription.SubscriptionDtos.EntitlementsRequest;
+import com.eduflow.subscription.SubscriptionDtos.FeatureOption;
 import com.eduflow.subscription.SubscriptionDtos.PlanView;
 import com.eduflow.subscription.SubscriptionDtos.SubscriptionView;
 import jakarta.persistence.EntityNotFoundException;
@@ -33,7 +35,10 @@ public class SubscriptionService {
     public List<PlanView> listPlans() {
         return SubscriptionPlanCatalog.plans().stream()
                 .map(plan -> new PlanView(plan.code(), plan.name(), plan.description(),
-                        plan.monthlyPricePerStudent(), plan.currency(), plan.minimumStudents(), plan.features()))
+                        plan.monthlyPricePerStudent(), plan.currency(), plan.minimumStudents(), plan.features(),
+                        PlanFeature.all().stream()
+                                .map(feature -> featureOption(feature, plan.featureCodes().contains(feature)))
+                                .toList()))
                 .toList();
     }
 
@@ -62,6 +67,15 @@ public class SubscriptionService {
         SchoolSubscription subscription = subscriptions.findBySchool_Id(schoolId)
                 .orElseThrow(() -> new EntityNotFoundException("Subscription not found."));
         subscription.setStatus(status);
+        subscriptions.flush();
+        return toView(subscription);
+    }
+
+    @Transactional
+    public SubscriptionView updateEntitlements(Long schoolId, EntitlementsRequest request) {
+        SchoolSubscription subscription = subscriptions.findBySchool_Id(schoolId)
+                .orElseThrow(() -> new EntityNotFoundException("Subscription not found."));
+        subscription.updateEntitlements(request.studentCount(), request.featureCodes());
         subscriptions.flush();
         return toView(subscription);
     }
@@ -109,8 +123,15 @@ public class SubscriptionService {
                 total,
                 "INR",
                 subscription.getStatus(),
+                subscription.isFeatureOverridesConfigured(),
+                subscription.enabledFeatures(),
                 subscription.getCreatedAt(),
                 subscription.getUpdatedAt());
+    }
+
+    private static FeatureOption featureOption(PlanFeature feature, boolean includedByDefault) {
+        return new FeatureOption(feature, feature.label(), feature.description(),
+                includedByDefault, feature.availableInApp());
     }
 
     private EnquiryView toView(CustomPlanEnquiry enquiry) {

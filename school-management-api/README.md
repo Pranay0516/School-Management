@@ -119,22 +119,28 @@ profiles and externally managed secrets.
 - `POST /api/v1/auth/login` accepts `{ "identifier": "<email or custom ID>", "password": "..." }`.
 - `GET /api/v1/auth/me` returns the verified token identity.
 - `POST /api/v1/super-admin/schools` creates a school, its initial ID sequences, profile,
-  school menus, and primary admin in one transaction.
+  school menus, and primary admin in one transaction. It accepts multipart fields `school`,
+  optional `logo`, and required `identityProof`.
 - `GET /api/v1/super-admin/schools` lists registered schools.
 - `GET /api/v1/super-admin/subscription-plans` lists the fixed Basic, Standard, Premium, and
   Custom catalogue.
 - `GET /api/v1/super-admin/subscriptions` lists current school plan assignments.
 - `PUT /api/v1/super-admin/schools/{schoolId}/subscription` assigns a plan and a manually
-  supplied student-count estimate. Assignments start as `PENDING`.
+  supplied student quota used for pricing. Assignments start as `PENDING`.
 - `PATCH /api/v1/super-admin/schools/{schoolId}/subscription/status` changes an assignment
   between `PENDING`, `ACTIVE`, and `CANCELLED`.
+- `PUT /api/v1/super-admin/schools/{schoolId}/subscription/entitlements` sets the school's
+  active student cap and plan-feature overrides.
 - `POST /api/v1/super-admin/custom-plan-enquiries` records a Custom-plan consultation request;
   `GET /api/v1/super-admin/custom-plan-enquiries` lists requests and
   `PATCH /api/v1/super-admin/custom-plan-enquiries/{id}/status` tracks follow-up.
 - `PUT /api/v1/super-admin/schools/{schoolId}/admin-password` lets the super-admin reset that
   school's primary admin password. The new password must be 8–72 characters.
-- `POST /api/v1/admin/members` creates a `TEACHER` or `STUDENT` record and login account.
+- `POST /api/v1/admin/members` accepts multipart fields `member` and required `identityProof`
+  to create a `TEACHER` or `STUDENT` record and login account.
 - `GET /api/v1/admin/members` lists records belonging to the signed-in admin's school.
+- `GET /api/v1/admin/members/{customId}/identity-proof` downloads a proof for a member in the
+  signed-in admin's school.
 - `/api/v1/admin/departments` supports admin-only list/create/update/delete operations for
   school-scoped departments. Assigned departments are selectable on teacher records.
 - Admins configure visible menus per role in **Menu Management**; `/api/menus/my-access` returns
@@ -142,7 +148,11 @@ profiles and externally managed secrets.
   permissions to roles that are not already allowed for a menu.
 
 School provisioning accepts the school name/code/subdomain/city, optional PNG/JPEG school logo,
-and primary admin name/email/password. Logos are validated and saved with school creation; invalid
+and primary admin name/email/password, phone, government ID type/number, and proof. Member
+provisioning collects role-specific student or teacher profile fields, contact phone, government
+ID details, and proof. Proofs must be PDF, JPEG, or PNG files up to 5 MB; they are signature-checked
+and downloadable only by that member's school admin. The complete government ID number is never
+stored; only its last four characters are retained. Logos are validated and saved with school creation; invalid
 uploads prevent the school from being created. Subdomains are lowercase DNS labels (2-32 letters, numbers, or interior
 hyphens); reserved platform names cannot be used. The school URL is shown in the school list and
 creation confirmation.
@@ -154,6 +164,11 @@ School codes are normalized to uppercase and uniquely constrained. The `school_i
 table has one row per school/role, a unique `(school_id, role)` constraint, and a pessimistically
 locked counter. It starts at 0001 for admins, 1001 for teachers, and 2001 for students. The
 resulting IDs are `<CODE>-ADM-0001`, `<CODE>-TCH-1001`, and `<CODE>-STD-2001`.
+For existing databases, apply the matching
+[`mysql-member-profile-upgrade.sql`](./src/main/resources/db/tenancy/mysql-member-profile-upgrade.sql)
+or
+[`postgresql-member-profile-upgrade.sql`](./src/main/resources/db/tenancy/postgresql-member-profile-upgrade.sql)
+script before deploying with `SPRING_JPA_HIBERNATE_DDL_AUTO=validate`.
 Teachers may be assigned a department; the School Portal's read-only Departments directory groups
 staff by that value. Apply the dialect-specific `*-teacher-department-upgrade.sql` migration
 before deploying with `SPRING_JPA_HIBERNATE_DDL_AUTO=validate`.
@@ -179,17 +194,33 @@ up legacy data before separately removing it from a persistent database.
 
 The super-admin workspace displays the four plans shown in the UI: Basic (₹50), Standard (₹100),
 and Premium (₹150) per student/month, with a 100-student minimum; Custom pricing is quoted.
-Plan assignments store a single current plan per school, the manual student-count estimate, a
-price snapshot, status, and audit timestamps. Updating a plan returns it to `PENDING`; a
+Plan assignments store a single current plan per school, the student quota (also the active
+student cap when the subscription is active), a price snapshot, status, and audit timestamps.
+Updating a plan returns it to `PENDING`; a
 super-admin must explicitly mark it active after external agreement/payment confirmation.
 Custom plan requests are stored with contact and institution details and can be tracked as
 `NEW`, `CONTACTED`, or `CLOSED`.
 
-This is not payment processing or automatic entitlement enforcement. The application does not
-charge schools, renew subscriptions, reconcile payment-provider events, or disable modules based
-on plan. Integrate a payment provider and define renewal, cancellation, refunds, and entitlement
-rules before treating `ACTIVE` as proof of payment. The DDL references include the subscription
-and enquiry tables; production deployments must add them through the managed schema migration
+The Super Admin can configure each school's maximum active student count and override the plan's
+feature defaults. `PUT /api/v1/super-admin/schools/{schoolId}/subscription/entitlements` accepts
+`studentCount` and a `featureCodes` array. The student limit blocks new active enrolments and
+reactivations once reached; existing records are retained. The plan feature catalog includes
+attendance, exams, fees, staff tools, timetable, homework, SMS, WhatsApp, reports, transport,
+online courses, AI assessments, custom roles, integrations, data exports, multi-branch support,
+and priority support. Core student management remains enabled; use its student limit to control
+enrolment.
+
+Entitlements apply only to `ACTIVE` subscriptions. Menu access and the corresponding implemented
+API areas are checked server-side as well as in navigation. SMS, WhatsApp, homework, transport,
+and other options marked as not available in the Super Admin editor are saved as future
+entitlements, but do not add those modules or provider integrations to the application.
+Unassigned, pending, and cancelled subscriptions retain the existing unrestricted behavior.
+
+This is not payment processing. The application does not charge schools, renew subscriptions, or
+reconcile payment-provider events. Integrate a payment provider and define renewal, cancellation,
+and refund workflows before treating `ACTIVE` as proof of payment. Production deployments must
+apply `db/tenancy/mysql-plan-entitlements-upgrade.sql` or
+`db/tenancy/postgresql-plan-entitlements-upgrade.sql` through the managed schema migration
 process before using `ddl-auto: validate`.
 
 ## Leave workflow

@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 public final class SubscriptionDtos {
     private SubscriptionDtos() {}
@@ -21,13 +22,25 @@ public final class SubscriptionDtos {
             BigDecimal monthlyPricePerStudent,
             String currency,
             int minimumStudents,
-            List<String> features) {}
+            List<String> features,
+            List<FeatureOption> featureOptions) {}
+
+    public record FeatureOption(
+            PlanFeature code,
+            String label,
+            String description,
+            boolean includedByDefault,
+            boolean availableInApp) {}
 
     public record AssignRequest(
             @NotNull PlanCode planCode,
             @Min(100) @Max(1_000_000) int studentCount) {}
 
     public record StatusRequest(@NotNull SubscriptionStatus status) {}
+
+    public record EntitlementsRequest(
+            @Min(100) @Max(1_000_000) int studentCount,
+            @NotNull Set<PlanFeature> featureCodes) {}
 
     public record SubscriptionView(
             Long id,
@@ -40,6 +53,8 @@ public final class SubscriptionDtos {
             BigDecimal estimatedMonthlyTotal,
             String currency,
             SubscriptionStatus status,
+            boolean featureOverridesConfigured,
+            Set<PlanFeature> enabledFeatures,
             Instant createdAt,
             Instant updatedAt) {}
 

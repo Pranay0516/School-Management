@@ -1,6 +1,12 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ApiService, CreatedSchool, SchoolSummary } from '../../../core/api.service';
+import {
+  ApiService,
+  CreatedSchool,
+  GOVERNMENT_ID_TYPES,
+  GovernmentIdType,
+  SchoolSummary,
+} from '../../../core/api.service';
 import { PageHeaderComponent } from '../../../shared/page-header.component';
 
 @Component({
@@ -29,6 +35,9 @@ export class SchoolsComponent implements OnInit, OnDestroy {
   readonly selectedLogo = signal<File | null>(null);
   readonly logoPreview = signal<string | null>(null);
   readonly logoError = signal('');
+  readonly selectedIdentityProof = signal<File | null>(null);
+  readonly identityProofError = signal('');
+  readonly governmentIdTypes = GOVERNMENT_ID_TYPES;
 
   schoolUrl(subdomain: string): string {
     return `https://${subdomain}.skoolversa.in`;
@@ -42,6 +51,9 @@ export class SchoolsComponent implements OnInit, OnDestroy {
     adminName: ['', [Validators.required, Validators.maxLength(120)]],
     adminEmail: ['', [Validators.required, Validators.email, Validators.maxLength(191)]],
     adminPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
+    adminPhone: ['', [Validators.required, Validators.maxLength(32)]],
+    adminGovernmentIdType: ['' as GovernmentIdType, Validators.required],
+    adminGovernmentIdNumber: ['', [Validators.required, Validators.minLength(4), Validators.maxLength(32)]],
   });
 
   readonly passwordForm = this.formBuilder.nonNullable.group({
@@ -54,14 +66,44 @@ export class SchoolsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.clearLogo();
+    this.clearIdentityProof();
   }
 
   openCreate(): void {
     this.clearLogo();
+    this.clearIdentityProof();
     this.form.reset();
     this.formError.set('');
     this.logoError.set('');
+    this.identityProofError.set('');
     this.showForm.set(true);
+  }
+
+  selectIdentityProof(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.identityProofError.set('');
+    if (!file) {
+      this.clearIdentityProof();
+      return;
+    }
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
+      this.clearIdentityProof();
+      this.identityProofError.set('Choose a PDF, JPEG, or PNG proof document.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.clearIdentityProof();
+      this.identityProofError.set('Government ID proof must be 5 MB or smaller.');
+      input.value = '';
+      return;
+    }
+    this.selectedIdentityProof.set(file);
+  }
+
+  clearIdentityProof(): void {
+    this.selectedIdentityProof.set(null);
   }
 
   selectLogo(event: Event): void {
@@ -100,21 +142,29 @@ export class SchoolsComponent implements OnInit, OnDestroy {
     if (this.saving()) return;
     this.showForm.set(false);
     this.clearLogo();
+    this.clearIdentityProof();
   }
 
   createSchool(): void {
-    if (this.form.invalid || this.saving() || this.logoError()) {
+    if (this.form.invalid || this.saving() || this.logoError()
+        || this.identityProofError() || !this.selectedIdentityProof()) {
       this.form.markAllAsTouched();
+      if (!this.selectedIdentityProof() && !this.identityProofError()) {
+        this.identityProofError.set('Government ID proof is required.');
+      }
       return;
     }
     this.saving.set(true);
     this.formError.set('');
-    this.api.createSchool(this.form.getRawValue(), this.selectedLogo()).subscribe({
+    this.api.createSchool(
+      this.form.getRawValue(), this.selectedIdentityProof()!, this.selectedLogo(),
+    ).subscribe({
       next: school => {
         this.lastCreated.set(school);
         this.showForm.set(false);
         this.saving.set(false);
         this.clearLogo();
+        this.clearIdentityProof();
         this.loadSchools();
       },
       error: error => {

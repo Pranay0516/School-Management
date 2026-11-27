@@ -121,6 +121,10 @@
                   </span></td>
                   <td>
                     <div class="row-actions">
+                      <button type="button" class="text-action"
+                        (click)="openEntitlements(subscription)">
+                        Restrictions
+                      </button>
                       @if (subscription.status !== 'ACTIVE') {
                         <button type="button" class="text-action"
                           [disabled]="updatingSchoolId() !== null"
@@ -209,10 +213,10 @@
           </select>
         </label>
         <label>
-          Student count for pricing
+          Maximum active students
           <input type="number" name="studentCount" [(ngModel)]="studentCount"
             [min]="plan.minimumStudents" max="1000000" required>
-          <small>Minimum {{ plan.minimumStudents }} students. This is a manually supplied estimate.</small>
+          <small>New active student enrolments stop when this limit is reached. Minimum {{ plan.minimumStudents }} students.</small>
         </label>
         @if (actionError()) { <p class="feedback error" role="alert">{{ actionError() }}</p> }
         <div class="dialog-actions">
@@ -220,6 +224,61 @@
           <button type="submit" class="primary-btn"
             [disabled]="saving() || selectedSchoolId === null || studentCount < plan.minimumStudents">
             {{ saving() ? 'Saving…' : 'Save as pending' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (editingEntitlements(); as subscription) {
+  <div class="dialog-backdrop" (click)="editingEntitlements.set(null)">
+    <section class="dialog-card glass-card entitlements-dialog" role="dialog" aria-modal="true"
+      aria-labelledby="school-entitlements-title" (click)="$event.stopPropagation()">
+      <p class="eyebrow">SCHOOL RESTRICTIONS</p>
+      <h3 id="school-entitlements-title">{{ subscription.schoolName }}</h3>
+      <p class="dialog-copy">
+        {{ planName(subscription.planCode) }} plan defaults are shown below. Custom selections apply only to this school.
+        Restrictions are enforced for active subscriptions.
+      </p>
+      <form (ngSubmit)="saveEntitlements()">
+        <label>
+          Maximum active students
+          <input type="number" name="entitlementStudentCount" [(ngModel)]="entitlementStudentCount"
+            min="100" max="1000000" required>
+          <small>Prevents new enrolments or reactivations above this limit; existing records are retained.</small>
+        </label>
+
+        <div class="entitlement-list">
+          @for (feature of featureOptions(subscription); track feature.code) {
+            <label class="entitlement-option">
+              <input type="checkbox" [checked]="enabledFeatureCodes.includes(feature.code)"
+                [disabled]="feature.code === 'STUDENT_MANAGEMENT'"
+                (change)="handleFeatureChange(feature.code, $event)">
+              <span class="entitlement-copy">
+                <strong>{{ feature.label }}</strong>
+                <small>{{ feature.description }}</small>
+                @if (!feature.availableInApp) {
+                  <small class="planned-feature">Entitlement is saved, but this module is not available in the current app yet.</small>
+                }
+                @if (feature.code === 'STUDENT_MANAGEMENT') {
+                  <small>Core feature; use the student limit above to control enrollment.</small>
+                }
+              </span>
+              @if (feature.includedByDefault) {
+                <span class="plan-default">Plan default</span>
+              }
+            </label>
+          }
+        </div>
+
+        @if (actionError()) { <p class="feedback error" role="alert">{{ actionError() }}</p> }
+        <div class="dialog-actions">
+          <button type="button" class="outline-btn" [disabled]="saving()"
+            (click)="editingEntitlements.set(null)">Cancel</button>
+          <button type="submit" class="primary-btn"
+            [disabled]="saving() || entitlementStudentCount < 100 || entitlementStudentCount > 1000000">
+            {{ saving() ? 'Saving…' : 'Save restrictions' }}
           </button>
         </div>
       </form>

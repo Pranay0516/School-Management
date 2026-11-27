@@ -10,11 +10,13 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -47,13 +49,14 @@ class LeaveWorkflowIntegrationTest {
         String teacherEmail = "teacher-" + suffix + "@example.com";
         String superAdminToken = signIn("platform@example.com", SUPER_ADMIN_PASSWORD);
 
-        MvcResult schoolResult = mockMvc.perform(post("/api/v1/super-admin/schools")
-                        .header("Authorization", bearer(superAdminToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new CreateSchool(
+        MvcResult schoolResult = mockMvc.perform(multipart("/api/v1/super-admin/schools")
+                        .file(jsonPart("school", new CreateSchool(
                                 "Test School " + suffix, "S" + suffix.toUpperCase(),
                                 ("s" + suffix).toLowerCase(), "Test City",
-                                "Test Admin", schoolAdminEmail, ADMIN_PASSWORD))))
+                                "Test Admin", schoolAdminEmail, ADMIN_PASSWORD, "555-0101",
+                                "AADHAAR", "admin123456789")))
+                        .file(proofPart())
+                        .header("Authorization", bearer(superAdminToken)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.adminCustomId").exists())
                 .andReturn();
@@ -61,12 +64,14 @@ class LeaveWorkflowIntegrationTest {
                 .get("adminCustomId").asText();
         String adminToken = signIn(adminCustomId, ADMIN_PASSWORD);
 
-        MvcResult memberResult = mockMvc.perform(post("/api/v1/admin/members")
-                        .header("Authorization", bearer(adminToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new CreateMember(
+        MvcResult memberResult = mockMvc.perform(multipart("/api/v1/admin/members")
+                        .file(jsonPart("member", new CreateMember(
                                 "Priya Sharma", teacherEmail, TEACHER_PASSWORD,
-                                "TEACHER", "555-0123", "Mathematics", "Class X-A"))))
+                                "TEACHER", "555-0123", "Mathematics", "", "Class X-A",
+                                "", "", "", null, "", "", "", "M.Sc.", null,
+                                "PAN", "ABC1234567")))
+                        .file(proofPart())
+                        .header("Authorization", bearer(adminToken)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.customId").value("S" + suffix.toUpperCase() + "-TCH-1001"))
                 .andReturn();
@@ -162,24 +167,44 @@ class LeaveWorkflowIntegrationTest {
         String adminTwoToken = adminTwoLogin.get("accessToken").asText();
         long schoolTwoId = adminTwoLogin.get("schoolId").asLong();
 
-        mockMvc.perform(post("/api/v1/admin/members")
-                        .header("Authorization", bearer(adminTwoToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new CreateMember(
+        mockMvc.perform(multipart("/api/v1/admin/members")
+                        .file(jsonPart("member", new CreateMember(
                                 "Another School Teacher", "teacher-" + suffix + "@example.com",
-                                TEACHER_PASSWORD, "TEACHER", "555-0100", "Science", "Class IX"))))
+                                TEACHER_PASSWORD, "TEACHER", "555-0100", "Science", "",
+                                "Class IX", "", "", "", null, "", "", "", "B.Ed.", null,
+                                "PAN", "XYZ1234567")))
+                        .file(proofPart())
+                        .header("Authorization", bearer(adminTwoToken)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.customId").value("B" + suffix.toUpperCase() + "-TCH-1001"));
 
-        MvcResult studentResponse = mockMvc.perform(post("/api/v1/admin/members")
-                        .header("Authorization", bearer(adminTwoToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new CreateMember(
+        MvcResult studentResponse = mockMvc.perform(multipart("/api/v1/admin/members")
+                        .file(jsonPart("member", new CreateMember(
                                 "School Two Student", "student-" + suffix + "@example.com",
-                                TEACHER_PASSWORD, "STUDENT", "555-0101", "", "Class VII"))))
+                                TEACHER_PASSWORD, "STUDENT", "555-0101", "", "",
+                                "Class VII", "A", "Parent", "555-0102", "2012-04-03",
+                                "FEMALE", "Mother", "School address", "", null,
+                                "AADHAAR", "123456789012")))
+                        .file(proofPart())
+                        .header("Authorization", bearer(adminTwoToken)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.customId").value("B" + suffix.toUpperCase() + "-STD-2001"))
                 .andReturn();
+
+        mockMvc.perform(get("/api/v1/admin/members")
+                        .header("Authorization", bearer(adminTwoToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].maskedGovernmentId").value("PAN •••• 4567"));
+        mockMvc.perform(get("/api/v1/admin/members/{customId}/identity-proof",
+                        "B" + suffix.toUpperCase() + "-TCH-1001")
+                        .header("Authorization", bearer(adminTwoToken)))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().contentType(MediaType.APPLICATION_PDF));
+        mockMvc.perform(get("/api/v1/admin/members/{customId}/identity-proof",
+                        "B" + suffix.toUpperCase() + "-TCH-1001")
+                        .header("Authorization", bearer(adminOneToken)))
+                .andExpect(status().isNotFound());
 
         mockMvc.perform(get("/api/teachers").header("Authorization", bearer(adminOneToken)))
                 .andExpect(status().isOk())
@@ -222,12 +247,12 @@ class LeaveWorkflowIntegrationTest {
     }
 
     private String createSchool(String superAdminToken, String code, String adminEmail) throws Exception {
-        MvcResult response = mockMvc.perform(post("/api/v1/super-admin/schools")
-                        .header("Authorization", bearer(superAdminToken))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new CreateSchool(
+        MvcResult response = mockMvc.perform(multipart("/api/v1/super-admin/schools")
+                        .file(jsonPart("school", new CreateSchool(
                                 "School " + code, code, code.toLowerCase(), "Test City", "School Admin",
-                                adminEmail, ADMIN_PASSWORD))))
+                                adminEmail, ADMIN_PASSWORD, "555-0101", "AADHAAR", "admin123456789")))
+                        .file(proofPart())
+                        .header("Authorization", bearer(superAdminToken)))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(response.getResponse().getContentAsString())
@@ -254,10 +279,24 @@ class LeaveWorkflowIntegrationTest {
         return "Bearer " + token;
     }
 
+    private MockMultipartFile jsonPart(String name, Object value) throws Exception {
+        return new MockMultipartFile(name, "", MediaType.APPLICATION_JSON_VALUE,
+                objectMapper.writeValueAsBytes(value));
+    }
+
+    private static MockMultipartFile proofPart() {
+        return new MockMultipartFile("identityProof", "proof.pdf", MediaType.APPLICATION_PDF_VALUE,
+                "%PDF-1.4 test document".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+    }
+
     private record LoginRequest(String identifier, String password) {}
     private record CreateSchool(String schoolName, String schoolCode, String subdomain, String city,
-                                String adminName, String adminEmail, String adminPassword) {}
+                                String adminName, String adminEmail, String adminPassword, String adminPhone,
+                                String adminGovernmentIdType, String adminGovernmentIdNumber) {}
     private record CreateMember(String name, String email, String password, String role,
-                                String phone, String subject, String className) {}
+                                String phone, String subject, String department, String className, String section,
+                                String parentName, String parentPhone, String dateOfBirth, String gender,
+                                String parentRelationship, String address, String qualification, String joiningDate,
+                                String governmentIdType, String governmentIdNumber) {}
     private record CreateTeacherAccount(String username, String password) {}
 }

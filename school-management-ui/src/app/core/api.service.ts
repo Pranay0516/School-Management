@@ -15,6 +15,10 @@ export interface Student {
   email?: string;
   parentName?: string;
   parentPhone?: string;
+  parentRelationship?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  address?: string;
   status?: string;
 }
 
@@ -27,6 +31,10 @@ export interface Teacher {
   className?: string;
   phone?: string;
   email?: string;
+  dateOfBirth?: string;
+  qualification?: string;
+  joiningDate?: string;
+  address?: string;
   status?: string;
 }
 
@@ -86,6 +94,8 @@ export interface MenuConfiguration {
   active: boolean;
   roles: string[];
   allowedRoles: string[];
+  feature: PlanFeatureCode | null;
+  featureAvailable: boolean;
 }
 
 export interface SchoolDepartment {
@@ -128,7 +138,27 @@ export interface CreateSchoolRequest {
   adminName: string;
   adminEmail: string;
   adminPassword: string;
+  adminPhone: string;
+  adminGovernmentIdType: GovernmentIdType;
+  adminGovernmentIdNumber: string;
 }
+
+export type GovernmentIdType =
+  | 'AADHAAR'
+  | 'PAN'
+  | 'PASSPORT'
+  | 'VOTER_ID'
+  | 'DRIVING_LICENCE'
+  | 'OTHER';
+
+export const GOVERNMENT_ID_TYPES: { code: GovernmentIdType; label: string }[] = [
+  { code: 'AADHAAR', label: 'Aadhaar' },
+  { code: 'PAN', label: 'PAN' },
+  { code: 'PASSPORT', label: 'Passport' },
+  { code: 'VOTER_ID', label: 'Voter ID' },
+  { code: 'DRIVING_LICENCE', label: 'Driving licence' },
+  { code: 'OTHER', label: 'Other government ID' },
+];
 
 export interface CreatedSchool extends Omit<SchoolSummary, 'adminCustomId'> {
   adminCustomId: string;
@@ -138,6 +168,40 @@ export interface CreatedSchool extends Omit<SchoolSummary, 'adminCustomId'> {
 export type SubscriptionPlanCode = 'BASIC' | 'STANDARD' | 'PREMIUM' | 'CUSTOM';
 export type SubscriptionStatus = 'PENDING' | 'ACTIVE' | 'CANCELLED';
 export type CustomEnquiryStatus = 'NEW' | 'CONTACTED' | 'CLOSED';
+export type PlanFeatureCode =
+  | 'STUDENT_MANAGEMENT'
+  | 'STAFF_MANAGEMENT'
+  | 'ATTENDANCE'
+  | 'BASIC_REPORTS'
+  | 'EMAIL_SUPPORT'
+  | 'STUDENT_APP_ACCESS'
+  | 'STANDARD_ROLE_ACCESS'
+  | 'IN_APP_NOTIFICATIONS'
+  | 'TRANSPORT_MANAGEMENT'
+  | 'FEE_MANAGEMENT'
+  | 'HOMEWORK_MANAGEMENT'
+  | 'EXAM_MANAGEMENT'
+  | 'SMS_NOTIFICATIONS'
+  | 'STAFF_APP_ACCESS'
+  | 'TIMETABLE_MANAGEMENT'
+  | 'AI_ASSESSMENTS'
+  | 'ONLINE_COURSES'
+  | 'WHATSAPP_NOTIFICATIONS'
+  | 'FEEDBACK_FORMS'
+  | 'CUSTOM_ROLES'
+  | 'MULTI_BRANCH'
+  | 'CUSTOM_INTEGRATIONS'
+  | 'DATA_EXPORTS'
+  | 'DEDICATED_ACCOUNT_MANAGER'
+  | 'PRIORITY_SUPPORT';
+
+export interface PlanFeatureOption {
+  code: PlanFeatureCode;
+  label: string;
+  description: string;
+  includedByDefault: boolean;
+  availableInApp: boolean;
+}
 
 export interface SubscriptionPlan {
   code: SubscriptionPlanCode;
@@ -147,6 +211,7 @@ export interface SubscriptionPlan {
   currency: string;
   minimumStudents: number;
   features: string[];
+  featureOptions: PlanFeatureOption[];
 }
 
 export interface SchoolSubscription {
@@ -160,6 +225,8 @@ export interface SchoolSubscription {
   estimatedMonthlyTotal: number | null;
   currency: string;
   status: SubscriptionStatus;
+  featureOverridesConfigured: boolean;
+  enabledFeatures: PlanFeatureCode[];
   createdAt: string;
   updatedAt: string;
 }
@@ -195,6 +262,14 @@ export interface CreateMemberRequest {
   section: string;
   parentName: string;
   parentPhone: string;
+  dateOfBirth: string;
+  gender: string;
+  parentRelationship: string;
+  address: string;
+  qualification: string;
+  joiningDate: string;
+  governmentIdType: GovernmentIdType;
+  governmentIdNumber: string;
 }
 
 export interface CreatedMember {
@@ -209,6 +284,7 @@ export interface SchoolMember extends Omit<CreatedMember, 'username'> {
   username: string | null;
   subject: string | null;
   className: string | null;
+  maskedGovernmentId: string | null;
 }
 
 export type LeaveType = 'SICK' | 'CASUAL' | 'EARNED' | 'EMERGENCY';
@@ -585,6 +661,19 @@ export class ApiService {
     );
   }
 
+  updateSchoolSubscriptionEntitlements(
+    schoolId: number,
+    studentCount: number,
+    featureCodes: PlanFeatureCode[],
+  ): Observable<SchoolSubscription> {
+    return this.handle(
+      this.http.put<SchoolSubscription>(
+        `${this.base}/v1/super-admin/schools/${schoolId}/subscription/entitlements`,
+        { studentCount, featureCodes },
+      ),
+    );
+  }
+
   customPlanEnquiries(): Observable<CustomPlanEnquiry[]> {
     return this.handle(
       this.http.get<CustomPlanEnquiry[]>(`${this.base}/v1/super-admin/custom-plan-enquiries`),
@@ -651,17 +740,17 @@ export class ApiService {
     );
   }
 
-  createSchool(request: CreateSchoolRequest, logo?: File | null): Observable<CreatedSchool> {
-    if (logo) {
-      const form = new FormData();
-      form.append('school', new Blob([JSON.stringify(request)], { type: 'application/json' }));
-      form.append('logo', logo, logo.name);
-      return this.handle(
-        this.http.post<CreatedSchool>(`${this.base}/v1/super-admin/schools`, form),
-      );
-    }
+  createSchool(
+    request: CreateSchoolRequest,
+    identityProof: File,
+    logo?: File | null,
+  ): Observable<CreatedSchool> {
+    const form = new FormData();
+    form.append('school', new Blob([JSON.stringify(request)], { type: 'application/json' }));
+    form.append('identityProof', identityProof, identityProof.name);
+    if (logo) form.append('logo', logo, logo.name);
     return this.handle(
-      this.http.post<CreatedSchool>(`${this.base}/v1/super-admin/schools`, request),
+      this.http.post<CreatedSchool>(`${this.base}/v1/super-admin/schools`, form),
     );
   }
 
@@ -669,9 +758,24 @@ export class ApiService {
     return this.handle(this.http.get<SchoolMember[]>(`${this.base}/v1/admin/members`));
   }
 
-  createSchoolMember(request: CreateMemberRequest): Observable<CreatedMember> {
+  createSchoolMember(request: CreateMemberRequest, identityProof: File): Observable<CreatedMember> {
+    const form = new FormData();
+    const payload = {
+      ...request,
+      dateOfBirth: request.dateOfBirth || null,
+      joiningDate: request.joiningDate || null,
+    };
+    form.append('member', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+    form.append('identityProof', identityProof, identityProof.name);
     return this.handle(
-      this.http.post<CreatedMember>(`${this.base}/v1/admin/members`, request),
+      this.http.post<CreatedMember>(`${this.base}/v1/admin/members`, form),
     );
+  }
+
+  downloadMemberIdentityProof(customId: string): Observable<Blob> {
+    return this.handle(this.http.get(
+      `${this.base}/v1/admin/members/${encodeURIComponent(customId)}/identity-proof`,
+      { responseType: 'blob' },
+    ));
   }
 }

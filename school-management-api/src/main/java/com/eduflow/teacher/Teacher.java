@@ -30,6 +30,11 @@ public class Teacher extends SchoolScopedEntity {
     public String phone;
     public String email;
     public LocalDate dateOfBirth;
+    @Column(length = 160)
+    public String qualification;
+    public LocalDate joiningDate;
+    @Column(length = 500)
+    public String address;
     public String status = "ACTIVE";
 
     public Long getId() {

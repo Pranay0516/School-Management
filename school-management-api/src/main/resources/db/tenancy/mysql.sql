@@ -37,6 +37,7 @@ CREATE TABLE users (
     username VARCHAR(191) NOT NULL,
     custom_id VARCHAR(32) NOT NULL,
     email VARCHAR(191),
+    phone VARCHAR(32),
     display_name VARCHAR(120),
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL,
@@ -63,6 +64,25 @@ CREATE TABLE users (
 
 CREATE INDEX idx_user_school_role ON users (school_id, role);
 
+CREATE TABLE member_identity_proofs (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    account_id BIGINT NOT NULL,
+    id_type VARCHAR(24) NOT NULL,
+    id_last_four VARCHAR(4) NOT NULL,
+    proof_file_name VARCHAR(180) NOT NULL,
+    proof_content_type VARCHAR(40) NOT NULL,
+    proof_data LONGBLOB NOT NULL,
+    CONSTRAINT pk_member_identity_proofs PRIMARY KEY (id),
+    CONSTRAINT uk_member_identity_proof_account UNIQUE (account_id),
+    CONSTRAINT ck_member_identity_proof_type CHECK (
+        id_type IN ('AADHAAR', 'PAN', 'PASSPORT', 'VOTER_ID', 'DRIVING_LICENCE', 'OTHER')
+    ),
+    CONSTRAINT ck_member_identity_proof_content_type CHECK (
+        proof_content_type IN ('application/pdf', 'image/jpeg', 'image/png')
+    ),
+    CONSTRAINT fk_member_identity_proof_account FOREIGN KEY (account_id) REFERENCES users (id)
+);
+
 CREATE TABLE school_subscriptions (
     id BIGINT NOT NULL AUTO_INCREMENT,
     school_id BIGINT NOT NULL,
@@ -70,6 +90,7 @@ CREATE TABLE school_subscriptions (
     student_count INT NOT NULL,
     monthly_price_per_student DECIMAL(10, 2),
     status VARCHAR(16) NOT NULL,
+    feature_overrides_configured BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP(6) NOT NULL,
     updated_at TIMESTAMP(6) NOT NULL,
     CONSTRAINT pk_school_subscriptions PRIMARY KEY (id),
@@ -84,6 +105,14 @@ CREATE TABLE school_subscriptions (
         OR (plan_code <> 'CUSTOM' AND monthly_price_per_student > 0)
     ),
     CONSTRAINT fk_school_subscription_school FOREIGN KEY (school_id) REFERENCES schools (id)
+);
+
+CREATE TABLE school_subscription_feature_overrides (
+   subscription_id BIGINT NOT NULL,
+   feature_code VARCHAR(40) NOT NULL,
+   CONSTRAINT pk_school_subscription_feature_overrides PRIMARY KEY (subscription_id, feature_code),
+   CONSTRAINT fk_subscription_feature_overrides_subscription
+       FOREIGN KEY (subscription_id) REFERENCES school_subscriptions (id)
 );
 
 CREATE TABLE custom_plan_enquiries (

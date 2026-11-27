@@ -5,6 +5,8 @@ import {
   ApiService,
   CustomEnquiryStatus,
   CustomPlanEnquiry,
+  PlanFeatureCode,
+  PlanFeatureOption,
   SchoolSummary,
   SchoolSubscription,
   SubscriptionPlan,
@@ -39,12 +41,15 @@ export class SubscriptionsComponent implements OnInit {
   readonly actionError = signal('');
   readonly actionSuccess = signal('');
   readonly assigningPlan = signal<SubscriptionPlan | null>(null);
+  readonly editingEntitlements = signal<SchoolSubscription | null>(null);
   readonly showCustomForm = signal(false);
   readonly updatingSchoolId = signal<number | null>(null);
   readonly updatingEnquiryId = signal<number | null>(null);
 
   selectedSchoolId: number | null = null;
   studentCount = 100;
+  entitlementStudentCount = 100;
+  enabledFeatureCodes: PlanFeatureCode[] = [];
   enquiry = {
     contactName: '',
     email: '',
@@ -130,6 +135,55 @@ export class SubscriptionsComponent implements OnInit {
       error: (error: Error) => {
         this.actionError.set(error.message);
         this.updatingSchoolId.set(null);
+      },
+    });
+  }
+
+  openEntitlements(subscription: SchoolSubscription): void {
+    this.editingEntitlements.set(subscription);
+    this.entitlementStudentCount = subscription.studentCount;
+    this.enabledFeatureCodes = [...subscription.enabledFeatures];
+    this.actionError.set('');
+    this.actionSuccess.set('');
+  }
+
+  featureOptions(subscription: SchoolSubscription): PlanFeatureOption[] {
+    return this.plans().find(plan => plan.code === subscription.planCode)?.featureOptions ?? [];
+  }
+
+  handleFeatureChange(code: PlanFeatureCode, event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const enabled = event.target.checked;
+    this.enabledFeatureCodes = enabled
+      ? [...new Set([...this.enabledFeatureCodes, code])]
+      : this.enabledFeatureCodes.filter(feature => feature !== code);
+  }
+
+  saveEntitlements(): void {
+    const subscription = this.editingEntitlements();
+    if (!subscription || this.saving()
+        || this.entitlementStudentCount < 100 || this.entitlementStudentCount > 1_000_000) {
+      return;
+    }
+
+    this.saving.set(true);
+    this.actionError.set('');
+    this.api.updateSchoolSubscriptionEntitlements(
+      subscription.schoolId,
+      this.entitlementStudentCount,
+      this.enabledFeatureCodes,
+    ).subscribe({
+      next: updated => {
+        this.subscriptions.update(current =>
+          current.map(item => item.schoolId === updated.schoolId ? updated : item),
+        );
+        this.editingEntitlements.set(null);
+        this.saving.set(false);
+        this.actionSuccess.set(`${updated.schoolName} restrictions and feature access were saved.`);
+      },
+      error: (error: Error) => {
+        this.actionError.set(error.message);
+        this.saving.set(false);
       },
     });
   }

@@ -33,6 +33,9 @@ public class UserAccount {
     @Column(length = 191)
     private String email;
 
+    @Column(length = 32)
+    private String phone;
+
     @Column(name = "display_name", length = 120)
     private String displayName;
 
@@ -101,6 +104,8 @@ public class UserAccount {
 
     public String getCustomId() { return customId; }
     public String getEmail() { return email; }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
     public String getDisplayName() { return displayName; }
     public School getSchool() { return school; }
     public Student getStudent() { return student; }

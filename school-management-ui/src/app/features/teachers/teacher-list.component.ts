@@ -4,6 +4,8 @@ import { forkJoin } from 'rxjs';
 import {
   ApiService,
   CreatedMember,
+  GOVERNMENT_ID_TYPES,
+  GovernmentIdType,
   SchoolDepartment,
   Teacher,
   TeacherAccount,
@@ -43,6 +45,9 @@ export class TeacherListComponent implements OnInit {
   accounts = signal<TeacherAccount[]>([]);
   departments = signal<SchoolDepartment[]>([]);
   lastCreated = signal<CreatedMember | null>(null);
+  governmentIdTypes = GOVERNMENT_ID_TYPES;
+  identityProof: File | null = null;
+  identityDraft = { governmentIdType: 'AADHAAR' as GovernmentIdType, governmentIdNumber: '' };
   accountTeacher = signal<Teacher | null>(null);
   accountDraft = { username: '', password: '' };
   newPassword = '';
@@ -118,6 +123,8 @@ export class TeacherListComponent implements OnInit {
     this.lastCreated.set(null);
     this.editing.set(null);
     this.formError.set('');
+    this.identityProof = null;
+    this.identityDraft = { governmentIdType: 'AADHAAR', governmentIdNumber: '' };
     this.showModal.set(true);
   }
   openEdit(t: Teacher) { this.draft = { ...t }; this.editing.set(t); this.formError.set(''); this.showModal.set(true); }
@@ -130,6 +137,12 @@ export class TeacherListComponent implements OnInit {
     }
     if (!this.editing() && this.newPassword.length < 12) {
       this.formError.set('Password must contain at least 12 characters.');
+      return;
+    }
+    if (!this.editing() && (!this.draft.phone?.trim()
+        || !this.identityDraft.governmentIdNumber.trim() || !this.identityProof
+        || !this.draft.subject?.trim())) {
+      this.formError.set('Subject, contact phone, government ID number, and ID proof are required.');
       return;
     }
     this.saving.set(true);
@@ -158,7 +171,15 @@ export class TeacherListComponent implements OnInit {
       section: '',
       parentName: '',
       parentPhone: '',
-    }).subscribe({
+      dateOfBirth: this.draft.dateOfBirth ?? '',
+      gender: '',
+      parentRelationship: '',
+      address: this.draft.address ?? '',
+      qualification: this.draft.qualification ?? '',
+      joiningDate: this.draft.joiningDate ?? '',
+      governmentIdType: this.identityDraft.governmentIdType,
+      governmentIdNumber: this.identityDraft.governmentIdNumber.trim(),
+    }, this.identityProof!).subscribe({
       next: result => {
         this.saving.set(false);
         this.lastCreated.set(result);
@@ -167,6 +188,23 @@ export class TeacherListComponent implements OnInit {
       },
       error: e  => { this.saving.set(false); this.formError.set(e.message); },
     });
+  }
+
+  selectIdentityProof(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    if (!file) {
+      this.identityProof = null;
+      return;
+    }
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      this.identityProof = null;
+      this.formError.set('Choose a PDF, JPEG, or PNG proof document up to 5 MB.');
+      input.value = '';
+      return;
+    }
+    this.formError.set('');
+    this.identityProof = file;
   }
 
   remove(t: Teacher) {

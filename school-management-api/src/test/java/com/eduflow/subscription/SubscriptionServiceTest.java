@@ -16,6 +16,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -70,6 +71,31 @@ class SubscriptionServiceTest {
     void preventsPlanAssignmentsBelowTheMinimum() {
         assertThrows(IllegalArgumentException.class,
                 () -> new SchoolSubscription(school, PlanCode.BASIC, 99));
+    }
+
+    @Test
+    void showsThePlanDefaultsAndAllowsSchoolSpecificFeatureOverrides() {
+        var standard = service.listPlans().stream()
+                .filter(plan -> plan.code() == PlanCode.STANDARD)
+                .findFirst()
+                .orElseThrow();
+        assertTrue(standard.featureOptions().stream()
+                .filter(feature -> feature.code() == PlanFeature.SMS_NOTIFICATIONS)
+                .findFirst().orElseThrow().includedByDefault());
+
+        SchoolSubscription subscription = new SchoolSubscription(school, PlanCode.STANDARD, 120);
+        subscription.updateEntitlements(150, java.util.Set.of(
+                PlanFeature.STUDENT_MANAGEMENT, PlanFeature.ATTENDANCE));
+        when(subscriptions.findBySchool_Id(1L)).thenReturn(Optional.of(subscription));
+
+        var updated = service.updateEntitlements(1L,
+                new SubscriptionDtos.EntitlementsRequest(150,
+                        java.util.Set.of(PlanFeature.STUDENT_MANAGEMENT, PlanFeature.ATTENDANCE)));
+
+        assertEquals(150, updated.studentCount());
+        assertTrue(updated.featureOverridesConfigured());
+        assertEquals(java.util.Set.of(PlanFeature.STUDENT_MANAGEMENT, PlanFeature.ATTENDANCE),
+                updated.enabledFeatures());
     }
 
     @Test

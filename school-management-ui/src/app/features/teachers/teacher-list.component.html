@@ -95,6 +95,33 @@
                   required />
               </ef-form-field>
               <p class="account-help">The employee ID is generated automatically. Use at least 12 characters for the password.</p>
+              <ef-form-field label="Date of birth">
+                <input [(ngModel)]="draft.dateOfBirth" name="dateOfBirth" type="date" />
+              </ef-form-field>
+              <ef-form-field label="Qualification">
+                <input [(ngModel)]="draft.qualification" name="qualification" />
+              </ef-form-field>
+              <ef-form-field label="Joining date">
+                <input [(ngModel)]="draft.joiningDate" name="joiningDate" type="date" />
+              </ef-form-field>
+              <ef-form-field label="Home address">
+                <input [(ngModel)]="draft.address" name="address" />
+              </ef-form-field>
+              <ef-form-field label="Government ID type">
+                <select [(ngModel)]="identityDraft.governmentIdType" name="governmentIdType" required>
+                  @for (idType of governmentIdTypes; track idType.code) {
+                    <option [value]="idType.code">{{ idType.label }}</option>
+                  }
+                </select>
+              </ef-form-field>
+              <ef-form-field label="Government ID number">
+                <input [(ngModel)]="identityDraft.governmentIdNumber" name="governmentIdNumber"
+                       type="password" maxlength="32" autocomplete="off" required />
+              </ef-form-field>
+              <ef-form-field label="Government ID proof (PDF, JPEG, or PNG; max 5 MB)">
+                <input type="file" accept="application/pdf,image/jpeg,image/png" (change)="selectIdentityProof($event)" required />
+              </ef-form-field>
+              <p class="account-help">The complete ID number is not stored. Only its last four characters are retained.</p>
             } @else {
               <ef-form-field label="Status">
                 <select [(ngModel)]="draft.status" name="status">

@@ -1,6 +1,12 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ApiService, CreatedMember, Student } from '../../core/api.service';
+import {
+  ApiService,
+  CreatedMember,
+  GOVERNMENT_ID_TYPES,
+  GovernmentIdType,
+  Student,
+} from '../../core/api.service';
 import { BadgeComponent }      from '../../shared/badge.component';
 import { DataTableComponent }  from '../../shared/data-table.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
@@ -37,6 +43,9 @@ export class StudentListComponent implements OnInit {
   error     = signal('');
   formError = signal('');
   lastCreated = signal<CreatedMember | null>(null);
+  governmentIdTypes = GOVERNMENT_ID_TYPES;
+  identityProof: File | null = null;
+  identityDraft = { phone: '', governmentIdType: 'AADHAAR' as GovernmentIdType, governmentIdNumber: '' };
   newPassword = '';
   search    = '';
   draft: Student = { ...BLANK };
@@ -57,6 +66,8 @@ export class StudentListComponent implements OnInit {
     this.lastCreated.set(null);
     this.editing.set(null);
     this.formError.set('');
+    this.identityProof = null;
+    this.identityDraft = { phone: '', governmentIdType: 'AADHAAR', governmentIdNumber: '' };
     this.showModal.set(true);
   }
 
@@ -79,6 +90,13 @@ export class StudentListComponent implements OnInit {
       this.formError.set('Password must contain at least 12 characters.');
       return;
     }
+    if (!this.editing() && (!this.identityDraft.phone.trim()
+        || !this.identityDraft.governmentIdNumber.trim() || !this.identityProof
+        || !this.draft.dateOfBirth?.trim() || !this.draft.parentName?.trim()
+        || !this.draft.parentPhone?.trim() || !this.draft.address?.trim())) {
+      this.formError.set('Date of birth, guardian details, address, contact phone, government ID, and ID proof are required.');
+      return;
+    }
     this.saving.set(true);
     this.formError.set('');
     if (this.editing()) {
@@ -98,13 +116,22 @@ export class StudentListComponent implements OnInit {
       email: this.draft.email?.trim() ?? '',
       password: this.newPassword,
       role: 'STUDENT',
-      phone: '',
+      phone: this.identityDraft.phone.trim(),
       subject: '',
+      department: '',
       className: this.draft.className.trim(),
       section: this.draft.section ?? '',
       parentName: this.draft.parentName ?? '',
       parentPhone: this.draft.parentPhone ?? '',
-    }).subscribe({
+      dateOfBirth: this.draft.dateOfBirth ?? '',
+      gender: this.draft.gender ?? '',
+      parentRelationship: this.draft.parentRelationship ?? '',
+      address: this.draft.address ?? '',
+      qualification: '',
+      joiningDate: '',
+      governmentIdType: this.identityDraft.governmentIdType,
+      governmentIdNumber: this.identityDraft.governmentIdNumber.trim(),
+    }, this.identityProof!).subscribe({
       next: result => {
         this.saving.set(false);
         this.lastCreated.set(result);
@@ -113,6 +140,23 @@ export class StudentListComponent implements OnInit {
       },
       error: e  => { this.saving.set(false); this.formError.set(e.message); },
     });
+  }
+
+  selectIdentityProof(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    if (!file) {
+      this.identityProof = null;
+      return;
+    }
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      this.identityProof = null;
+      this.formError.set('Choose a PDF, JPEG, or PNG proof document up to 5 MB.');
+      input.value = '';
+      return;
+    }
+    this.formError.set('');
+    this.identityProof = file;
   }
 
   remove(s: Student) {

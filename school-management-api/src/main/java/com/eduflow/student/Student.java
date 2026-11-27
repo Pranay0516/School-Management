@@ -26,7 +26,13 @@ public class Student extends SchoolScopedEntity {
     public String className;
     public String section;
     public String parentName;
+    @Column(length = 80)
+    public String parentRelationship;
     public String parentPhone;
+    @Column(length = 500)
+    public String address;
+    @Column(length = 16)
+    public String gender;
     public String email;
     public LocalDate dateOfBirth;
     public String status = "ACTIVE";

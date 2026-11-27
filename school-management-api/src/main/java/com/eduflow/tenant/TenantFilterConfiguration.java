@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -27,9 +28,11 @@ public class TenantFilterConfiguration implements WebMvcConfigurer {
                     jakarta.servlet.http.HttpServletResponse response,
                     Object handler) {
                 if (!request.getRequestURI().startsWith("/api/")) return true;
-                if (request.getRequestURI().startsWith("/api/v1/auth/")) return true;
+                if (request.getRequestURI().startsWith("/api/v1/auth/")
+                        || request.getRequestURI().startsWith("/api/v1/public/")) return true;
                 Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-                if (authentication == null || !authentication.isAuthenticated()) return true;
+                if (authentication == null || !authentication.isAuthenticated()
+                        || authentication instanceof AnonymousAuthenticationToken) return true;
                 if (authentication.getAuthorities().stream()
                         .anyMatch(authority -> authority.getAuthority().equals("ROLE_SUPER_ADMIN"))) {
                     return true;

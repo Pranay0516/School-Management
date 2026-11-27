@@ -26,15 +26,32 @@ volume; take care to preserve existing data when changing database setup.
 To populate the local development database with sample schools, admins, teachers, students, and
 fee records, start the stack and run
 `python3 school-management-api/scripts/seed_demo_data.py`. The script reads the bootstrap
-credentials from the ignored `.env` file and uses the authenticated API.
-It adds Riverdale Academy and Hillcrest Public School only when their demo school codes are
-absent; it does not delete or overwrite existing records. Demo accounts use the configured
-bootstrap super-admin password. Use this only for local development.
+credentials from the ignored `.env` file and uses the authenticated API. Riverdale Academy is
+topped up to at least 100 students and 15 teachers, with teachers assigned across 15 sample
+departments and fee records added for students who do not already have fees. Existing records are
+not deleted; the script resets the Riverdale demo admin password and assigns the sample
+departments to its first 15 teachers. Department records are created first and then assigned to
+teachers. Hillcrest Public School is added only when its demo school code is absent.
 
-The sample school admins can sign in as `admin.riverdale@example.test` and
-`admin.hillcrest@example.test`. Teacher and student accounts use their generated custom IDs,
-which school admins can see on the Members screen. All sample accounts use the configured
-bootstrap password.
+School admins can create, edit, and delete departments from the Departments screen. Departments
+with assigned teachers cannot be deleted; reassign those teachers first. The admin-only Menu
+Management screen can show or hide each role's available navigation items. This affects navigation
+visibility, not underlying permissions; privileged menus remain restricted to admins.
+
+The local Riverdale demo sign-in is prefilled when opening the demo link from the website. Use
+the role buttons on the sign-in form to select one of these sample accounts:
+
+| Role | Username | Password |
+| --- | --- | --- |
+| Admin | `admin.riverdale@example.test` | `SkoolversaDemo2026!` |
+| Teacher (Asha Menon) | `asha.menon@riverdale-demo.example.test` | `SkoolversaDemo2026!` |
+| Student (Aanya Sharma) | `student001@riverdale-demo.example.test` | `SkoolversaDemo2026!` |
+
+The seed script sets the admin password and creates the sample teacher/student accounts with the
+demo password when it adds them. If a matching teacher/student record already existed before
+seeding, its password is not reset; use the Members screen to review existing login accounts.
+Hillcrest accounts use the configured bootstrap password. **These are public sample credentials.
+Never use them with production data or expose the local demo database as a production service.**
 
 Stop the services with `docker compose down`. This preserves the database volume. Do not use
 `docker compose down -v` unless you intend to delete the database data.

@@ -35,15 +35,42 @@
   font-size: 13px;
 }
 
-.menu-count {
-  flex: 0 0 auto;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-strong);
+.role-picker {
+  display: grid;
+  min-width: 180px;
+  gap: 5px;
   color: var(--muted);
   font-size: 11px;
   font-weight: 800;
+  text-transform: uppercase;
+}
+
+.role-picker select {
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-strong);
+  color: var(--text);
+  font: 700 13px var(--font-body);
+  text-transform: none;
+}
+
+.menu-error,
+.menu-loading {
+  margin: 0 0 12px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.menu-error {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b42338;
+}
+
+.menu-loading {
+  color: var(--muted);
 }
 
 .table-scroll {
@@ -54,7 +81,7 @@
 
 table {
   width: 100%;
-  min-width: 620px;
+  min-width: 430px;
   border-collapse: separate;
   border-spacing: 0;
   text-align: center;
@@ -127,10 +154,12 @@ tbody th {
 
 .permission-control {
   position: relative;
-  display: inline-grid;
-  width: 30px;
+  display: inline-flex;
+  min-width: 100px;
   height: 30px;
-  place-items: center;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
   cursor: pointer;
 }
 
@@ -163,6 +192,20 @@ tbody th {
 
 .permission-control:hover .permission-check {
   border-color: var(--primary);
+}
+
+.permission-control input:disabled ~ .permission-check {
+  opacity: .45;
+}
+
+.permission-control:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.visibility-state {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .permissions-note {
@@ -204,6 +247,11 @@ tbody th {
 @media (max-width: 480px) {
   .permissions-header {
     align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .role-picker {
+    width: 100%;
   }
 
   .panel {

@@ -127,6 +127,7 @@ describe('SubscriptionsComponent', () => {
         schoolId: 3,
         schoolName: 'North School',
         schoolCode: 'NORTH',
+        subdomain: 'north-school',
         city: 'Pune',
         active: true,
         adminCustomId: 'NORTH-ADM-0001',

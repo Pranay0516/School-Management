@@ -8,6 +8,8 @@
   @if (lastCreated(); as created) {
     <section class="created-banner" role="status">
       <strong>{{ created.schoolName }} is ready.</strong>
+      <span>School URL: <a [href]="schoolUrl(created.subdomain)" target="_blank" rel="noopener noreferrer">
+        {{ created.subdomain }}.skoolversa.in</a></span>
       <span>Primary School Admin ID: <code>{{ created.adminCustomId }}</code></span>
       <span>Login: {{ created.adminEmail }}</span>
       <button type="button" class="edit-password-btn"
@@ -39,7 +41,12 @@
       </div>
       @for (school of schools(); track school.schoolId) {
         <div class="school-row">
-          <strong>{{ school.schoolName }}</strong>
+          <div class="school-identity">
+            <strong>{{ school.schoolName }}</strong>
+            <a [href]="schoolUrl(school.subdomain)" target="_blank" rel="noopener noreferrer">
+              {{ school.subdomain }}.skoolversa.in
+            </a>
+          </div>
           <code>{{ school.adminCustomId || '—' }}</code>
           <span>{{ school.city }}</span>
           <span [class.inactive]="!school.active">{{ school.active ? 'Active' : 'Inactive' }}</span>
@@ -104,7 +111,7 @@
 }
 
 @if (showForm()) {
-  <div class="form-backdrop" (click)="showForm.set(false)">
+  <div class="form-backdrop" (click)="closeCreate()">
     <section class="glass-card create-panel" role="dialog" aria-modal="true" aria-labelledby="create-school-title"
       (click)="$event.stopPropagation()">
       <h2 id="create-school-title">Register a school</h2>
@@ -118,12 +125,34 @@
               <small class="field-error">School name is required.</small>
             }
           </label>
+          <div class="logo-field">
+            <label for="school-logo">School logo <span>(optional)</span></label>
+            <input id="school-logo" type="file" accept="image/png,image/jpeg"
+              (change)="selectLogo($event)" />
+            <small>PNG or JPEG, up to 1 MB. You can change it later in School Branding.</small>
+            @if (logoError()) { <small class="field-error" role="alert">{{ logoError() }}</small> }
+            @if (logoPreview(); as preview) {
+              <div class="logo-preview">
+                <img [src]="preview" alt="Selected school logo preview" />
+                <button type="button" class="outline-btn" (click)="clearLogo()">Remove logo</button>
+              </div>
+            }
+          </div>
           <label>School code / prefix
             <input formControlName="schoolCode" maxlength="12" autocapitalize="characters" />
             @if (form.controls.schoolCode.touched && form.controls.schoolCode.hasError('required')) {
               <small class="field-error">School code is required.</small>
             } @else if (form.controls.schoolCode.touched && form.controls.schoolCode.hasError('pattern')) {
               <small class="field-error">Use 2–12 letters or numbers, with no spaces.</small>
+            }
+          </label>
+          <label>School subdomain
+            <input formControlName="subdomain" maxlength="32" autocapitalize="none" spellcheck="false" />
+            <small>School sign-in URL: {{ schoolUrl(form.controls.subdomain.value || 'your-school') }}</small>
+            @if (form.controls.subdomain.touched && form.controls.subdomain.hasError('required')) {
+              <small class="field-error">School subdomain is required.</small>
+            } @else if (form.controls.subdomain.touched && form.controls.subdomain.hasError('pattern')) {
+              <small class="field-error">Use 2–32 letters, numbers, or interior hyphens.</small>
             }
           </label>
           <label>City
@@ -160,7 +189,7 @@
         </div>
         @if (formError()) { <p class="error-msg" role="alert">{{ formError() }}</p> }
         <div class="form-actions">
-          <button type="button" class="outline-btn" (click)="showForm.set(false)">Cancel</button>
+          <button type="button" class="outline-btn" (click)="closeCreate()">Cancel</button>
           <button type="submit" class="primary-btn" [disabled]="saving()">
             {{ saving() ? 'Creating…' : 'Create school & admin' }}
           </button>

@@ -24,6 +24,7 @@ describe('TeacherListComponent', () => {
     expect(fixture.componentInstance).toBeTruthy();
     http.expectOne(`${API_BASE_URL}/teachers`).flush([]);
     http.expectOne(`${API_BASE_URL}/teachers/accounts`).flush([]);
+    http.expectOne(`${API_BASE_URL}/v1/admin/departments`).flush([]);
   });
 
   it('creates a teacher and login account together using the supplied email and password', () => {
@@ -31,6 +32,7 @@ describe('TeacherListComponent', () => {
     fixture.detectChanges();
     http.expectOne(`${API_BASE_URL}/teachers`).flush([]);
     http.expectOne(`${API_BASE_URL}/teachers/accounts`).flush([]);
+    http.expectOne(`${API_BASE_URL}/v1/admin/departments`).flush([]);
 
     const component = fixture.componentInstance;
     component.openAdd();
@@ -63,6 +65,7 @@ describe('TeacherListComponent', () => {
     });
     http.expectOne(`${API_BASE_URL}/teachers`).flush([]);
     http.expectOne(`${API_BASE_URL}/teachers/accounts`).flush([]);
+    http.expectOne(`${API_BASE_URL}/v1/admin/departments`).flush([]);
 
     expect(component.lastCreated()?.username).toBe('jamie@example.test');
   });

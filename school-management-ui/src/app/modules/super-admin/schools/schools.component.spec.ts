@@ -30,6 +30,7 @@ describe('SchoolsComponent', () => {
       schoolId: 1,
       schoolName: 'North School',
       schoolCode: 'NS01',
+      subdomain: 'north-school',
       city: 'Pune',
       active: true,
       adminCustomId: 'NS01-ADM-0001',
@@ -38,6 +39,7 @@ describe('SchoolsComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Custom ID');
     expect(fixture.nativeElement.textContent).toContain('NS01-ADM-0001');
+    expect(fixture.nativeElement.textContent).toContain('north-school.skoolversa.in');
     expect(fixture.nativeElement.textContent).toContain('Hold');
     expect(fixture.nativeElement.textContent).toContain('Disable');
 
@@ -49,6 +51,7 @@ describe('SchoolsComponent', () => {
       schoolId: 1,
       schoolName: 'North School',
       schoolCode: 'NS01',
+      subdomain: 'north-school',
       city: 'Pune',
       active: false,
       adminCustomId: 'NS01-ADM-0001',
@@ -68,6 +71,7 @@ describe('SchoolsComponent', () => {
     component.form.setValue({
       schoolName: 'North School',
       schoolCode: 'NS01',
+      subdomain: 'north-school',
       city: 'Pune',
       adminName: 'Alex Admin',
       adminEmail: 'admin@north.example',
@@ -78,17 +82,62 @@ describe('SchoolsComponent', () => {
     const request = http.expectOne('http://localhost:8080/api/v1/super-admin/schools');
     expect(request.request.method).toBe('POST');
     expect(request.request.body.schoolCode).toBe('NS01');
+    expect(request.request.body.subdomain).toBe('north-school');
     request.flush({
       schoolId: 1,
       schoolName: 'North School',
       schoolCode: 'NS01',
+      subdomain: 'north-school',
       city: 'Pune',
       active: true,
       adminCustomId: 'NS01-ADM-0001',
       adminEmail: 'admin@north.example',
     });
 
+    http.expectOne('http://localhost:8080/api/v1/super-admin/schools').flush([]);
+    fixture.detectChanges();
+
     expect(component.lastCreated()?.adminCustomId).toBe('NS01-ADM-0001');
+    expect(fixture.nativeElement.textContent).toContain('north-school.skoolversa.in');
+  });
+
+  it('uploads the optional logo as part of school creation', async () => {
+    const fixture = TestBed.createComponent(SchoolsComponent);
+    fixture.detectChanges();
+    http.expectOne('http://localhost:8080/api/v1/super-admin/schools').flush([]);
+
+    const component = fixture.componentInstance;
+    component.openCreate();
+    component.form.setValue({
+      schoolName: 'North School',
+      schoolCode: 'NS01',
+      subdomain: 'north-school',
+      city: 'Pune',
+      adminName: 'Alex Admin',
+      adminEmail: 'admin@north.example',
+      adminPassword: 'School8!',
+    });
+    const logo = new File(['png-data'], 'school-logo.png', { type: 'image/png' });
+    component.selectedLogo.set(logo);
+    component.createSchool();
+
+    const request = http.expectOne('http://localhost:8080/api/v1/super-admin/schools');
+    expect(request.request.body).toBeInstanceOf(FormData);
+    const formData = request.request.body as FormData;
+    expect(formData.get('logo')).toBeInstanceOf(File);
+    expect((formData.get('logo') as File).name).toBe('school-logo.png');
+    expect((formData.get('school') as Blob).type).toBe('application/json');
+    expect((formData.get('school') as Blob).size).toBeGreaterThan(0);
+    request.flush({
+      schoolId: 1,
+      schoolName: 'North School',
+      schoolCode: 'NS01',
+      subdomain: 'north-school',
+      city: 'Pune',
+      active: true,
+      adminCustomId: 'NS01-ADM-0001',
+      adminEmail: 'admin@north.example',
+    });
     http.expectOne('http://localhost:8080/api/v1/super-admin/schools').flush([]);
   });
 
@@ -99,6 +148,7 @@ describe('SchoolsComponent', () => {
       schoolId: 1,
       schoolName: 'North School',
       schoolCode: 'NS01',
+      subdomain: 'north-school',
       city: 'Pune',
       active: true,
       adminCustomId: 'NS01-ADM-0001',
@@ -136,6 +186,7 @@ describe('SchoolsComponent', () => {
       schoolId: 2,
       schoolName: 'North School',
       schoolCode: 'NS01',
+      subdomain: 'north-school',
       city: 'Pune',
       active: true,
       adminCustomId: 'NS01-ADM-0001',
@@ -152,6 +203,28 @@ describe('SchoolsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Edit primary admin password');
   });
 
+  it('rejects invalid school subdomains before sending the request', () => {
+    const fixture = TestBed.createComponent(SchoolsComponent);
+    fixture.detectChanges();
+    http.expectOne('http://localhost:8080/api/v1/super-admin/schools').flush([]);
+
+    const component = fixture.componentInstance;
+    component.openCreate();
+    component.form.setValue({
+      schoolName: 'North School',
+      schoolCode: 'NS01',
+      subdomain: 'north-',
+      city: 'Pune',
+      adminName: 'Alex Admin',
+      adminEmail: 'admin@north.example',
+      adminPassword: 'School8!',
+    });
+    component.createSchool();
+
+    expect(component.form.controls.subdomain.invalid).toBe(true);
+    http.expectNone('http://localhost:8080/api/v1/super-admin/schools', 'invalid subdomain');
+  });
+
   it('shows the password requirement and does not submit an invalid password', () => {
     const fixture = TestBed.createComponent(SchoolsComponent);
     fixture.detectChanges();
@@ -162,6 +235,7 @@ describe('SchoolsComponent', () => {
     component.form.setValue({
       schoolName: 'North School',
       schoolCode: 'NS01',
+      subdomain: 'north-school',
       city: 'Pune',
       adminName: 'Alex Admin',
       adminEmail: 'admin@north.example',

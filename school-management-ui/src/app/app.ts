@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular
 import { TitleCasePipe }           from '@angular/common';
 import { FormsModule }              from '@angular/forms';
 import { AuthService } from './core/auth.service';
+import { ApiService } from './core/api.service';
 import { LeaveNotificationService } from './core/leave-notification.service';
 
 import { AdminDashboardComponent }   from './features/admin/admin-dashboard.component';
@@ -16,6 +17,9 @@ import { ExaminationsComponent }     from './features/examinations/examinations.
 import { ExamPapersComponent }       from './features/exam-papers/exam-papers.component';
 import { FeesComponent }             from './features/fees/fees.component';
 import { MenuManagementComponent }   from './features/menu-management/menu-management.component';
+import { SchoolBrandingComponent } from './features/school-branding/school-branding.component';
+import { DepartmentDirectoryComponent } from './features/departments/department-directory.component';
+import { SchoolBrandingService } from './core/school-branding.service';
 
 import { ModuleSelectorComponent, ModuleId } from './module-selector/module-selector.component';
 import { SuperAdminShellComponent }          from './modules/super-admin/super-admin-shell.component';
@@ -23,18 +27,54 @@ import { ParentStudentShellComponent }       from './modules/parent-student/pare
 import { StaffShellComponent }               from './modules/staff/staff-shell.component';
 
 interface NavMenu { title: string; icon: string; roles: string[]; }
+interface DemoAccount {
+  role: 'ADMIN' | 'TEACHER' | 'STUDENT';
+  name: string;
+  username: string;
+  password: string;
+}
+
+const LOCAL_DEMO_ACCOUNTS: DemoAccount[] = [
+  {
+    role: 'ADMIN',
+    name: 'Ananya Rao',
+    username: 'admin.riverdale@example.test',
+    password: 'SkoolversaDemo2026!',
+  },
+  {
+    role: 'TEACHER',
+    name: 'Asha Menon',
+    username: 'asha.menon@riverdale-demo.example.test',
+    password: 'SkoolversaDemo2026!',
+  },
+  {
+    role: 'STUDENT',
+    name: 'Aanya Sharma',
+    username: 'student001@riverdale-demo.example.test',
+    password: 'SkoolversaDemo2026!',
+  },
+];
 
 const ALL_MENUS: NavMenu[] = [
   { title: 'Dashboard',       icon: 'dashboard', roles: ['ADMIN','TEACHER','STUDENT','PARENT'] },
   { title: 'Students',        icon: 'students',  roles: ['ADMIN','TEACHER'] },
   { title: 'Teachers',        icon: 'teachers',  roles: ['ADMIN'] },
+  { title: 'Departments',    icon: 'departments', roles: ['ADMIN'] },
   { title: 'Members',         icon: 'students',  roles: ['ADMIN'] },
   { title: 'Attendance',      icon: 'attendance',roles: ['ADMIN','TEACHER','STUDENT','PARENT'] },
   { title: 'Examinations',    icon: 'exams',     roles: ['ADMIN','TEACHER','STUDENT','PARENT'] },
   { title: 'Question Papers', icon: 'papers',    roles: ['ADMIN','TEACHER'] },
+  { title: 'Home',            icon: 'dashboard', roles: ['TEACHER','STUDENT','PARENT'] },
+  { title: 'My Classes',      icon: 'students',  roles: ['TEACHER'] },
+  { title: 'Exam Papers',     icon: 'papers',    roles: ['TEACHER'] },
+  { title: 'Timetable',       icon: 'timetable', roles: ['TEACHER','STUDENT','PARENT'] },
+  { title: 'Leave',           icon: 'leaves',    roles: ['TEACHER'] },
+  { title: 'Results',         icon: 'results',   roles: ['STUDENT','PARENT'] },
+  { title: 'Notices',         icon: 'notices',   roles: ['STUDENT','PARENT'] },
   { title: 'Fees',            icon: 'fees',      roles: ['ADMIN','STUDENT','PARENT'] },
   { title: 'Leave Approvals', icon: 'leaves',    roles: ['ADMIN'] },
   { title: 'Menu Management', icon: 'settings',  roles: ['ADMIN'] },
+  { title: 'School Branding',  icon: 'settings',  roles: ['ADMIN'] },
 ];
 
 @Component({
@@ -46,7 +86,8 @@ const ALL_MENUS: NavMenu[] = [
     SchoolMembersComponent,
     StudentListComponent, TeacherListComponent,
     AttendanceComponent, ExaminationsComponent, ExamPapersComponent,
-    FeesComponent, MenuManagementComponent, LeaveApprovalsComponent,
+    FeesComponent, MenuManagementComponent, LeaveApprovalsComponent, SchoolBrandingComponent,
+    DepartmentDirectoryComponent,
     ModuleSelectorComponent, SuperAdminShellComponent,
     ParentStudentShellComponent, StaffShellComponent,
   ],
@@ -55,6 +96,8 @@ const ALL_MENUS: NavMenu[] = [
 })
 export class App implements OnDestroy, OnInit {
   readonly auth = inject(AuthService);
+  readonly api = inject(ApiService);
+  readonly schoolBranding = inject(SchoolBrandingService);
   readonly leaveNotifications = inject(LeaveNotificationService);
   loggedIn         = signal(false);
   theme            = signal<'theme-1' | 'theme-2'>('theme-1');
@@ -66,11 +109,19 @@ export class App implements OnDestroy, OnInit {
   loginError       = signal('');
   signingIn        = signal(false);
   showPassword     = signal(false);
+  demoLogin        = signal(false);
+  menuAccess = signal<string[] | null>(null);
+  menuAccessError = signal('');
   activeModule     = signal<'selector' | ModuleId>('selector');
+  readonly demoAccounts = LOCAL_DEMO_ACCOUNTS;
 
   login         = { username: '', password: '' };
 
-  get visibleMenus(): NavMenu[] { return ALL_MENUS.filter(m => m.roles.includes(this.role())); }
+  get visibleMenus(): NavMenu[] {
+    const configured = this.menuAccess();
+    return ALL_MENUS.filter(menu => menu.roles.includes(this.role())
+      && (configured === null || configured.includes(menu.title)));
+  }
 
   initials = computed(() => {
     const u = this.login.username;
@@ -92,13 +143,29 @@ export class App implements OnDestroy, OnInit {
     this.notificationsOpen.set(false);
   }
 
+  selectDemoAccount(account: DemoAccount) {
+    this.login = { username: account.username, password: account.password };
+    this.loginError.set('');
+    this.showPassword.set(false);
+  }
+
   ngOnInit() {
+    this.schoolBranding.loadForCurrentLocation();
+    if (window.location.hostname.toLowerCase() === 'demo101.localhost'
+        && new URLSearchParams(window.location.search).get('demo') === '1') {
+      this.login = {
+        username: LOCAL_DEMO_ACCOUNTS[0].username,
+        password: LOCAL_DEMO_ACCOUNTS[0].password,
+      };
+      this.demoLogin.set(true);
+    }
     this.auth.restoreSession().subscribe({
       next: user => {
         if (user) {
           this.login.username = user.username;
           this.role.set(user.role);
           this.openWorkspaceForRole(user.role);
+          this.loadMenuAccess();
           this.loggedIn.set(true);
         }
 
@@ -119,12 +186,17 @@ export class App implements OnDestroy, OnInit {
     if (this.signingIn()) return;
     this.signingIn.set(true);
     this.loginError.set('');
-    this.auth.signIn(this.login.username.trim(), this.login.password).subscribe({
+    this.auth.signIn(
+      this.login.username.trim(),
+      this.login.password,
+      this.schoolBranding.tenantSlug,
+    ).subscribe({
       next: user => {
         this.login.password = '';
         this.role.set(user.role);
         this.openWorkspaceForRole(user.role);
         this.page.set('Dashboard');
+        this.loadMenuAccess();
         this.loggedIn.set(true);
         this.signingIn.set(false);
       },
@@ -142,12 +214,23 @@ export class App implements OnDestroy, OnInit {
         this.login.password = '';
         this.profileOpen.set(false);
         this.activeModule.set('selector');
+        this.demoLogin.set(false);
+        this.menuAccess.set(null);
+        this.menuAccessError.set('');
         this.leaveNotifications.stop();
         this.notificationsOpen.set(false);
         this.showPassword.set(false);
         this.loginError.set('');
       },
       error: error => this.loginError.set(error.message),
+    });
+  }
+
+  loadMenuAccess() {
+    this.menuAccessError.set('');
+    this.api.myMenuAccess().subscribe({
+      next: titles => this.menuAccess.set(titles),
+      error: error => this.menuAccessError.set(error.message),
     });
   }
 

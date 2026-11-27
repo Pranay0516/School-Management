@@ -1,36 +1,61 @@
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { ApiService, MenuConfiguration } from '../../core/api.service';
 import { MenuManagementComponent } from './menu-management.component';
 
 describe('MenuManagementComponent', () => {
-  beforeEach(async () => {
+  const menus: MenuConfiguration[] = [
+    {
+      id: 1,
+      title: 'Students',
+      active: true,
+      roles: ['ADMIN', 'TEACHER'],
+      allowedRoles: ['ADMIN', 'TEACHER'],
+    },
+    {
+      id: 2,
+      title: 'Menu Management',
+      active: true,
+      roles: ['ADMIN'],
+      allowedRoles: ['ADMIN'],
+    },
+  ];
+
+  it('loads persisted role menu settings and keeps admin settings visible', async () => {
+    const api = { menuConfigurations: vi.fn().mockReturnValue(of(menus)) };
     await TestBed.configureTestingModule({
       imports: [MenuManagementComponent],
+      providers: [{ provide: ApiService, useValue: api }],
     }).compileComponents();
-  });
 
-  it('creates the component', () => {
     const fixture = TestBed.createComponent(MenuManagementComponent);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance).toBeTruthy();
+    expect(fixture.componentInstance.menus()).toEqual(menus);
+    expect(fixture.componentInstance.canToggle(menus[1])).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Choose menus for each role');
   });
 
-  it('uses the shared page header and does not render menu creation controls', () => {
+  it('saves menu visibility for the selected role only', async () => {
+    const api = {
+      menuConfigurations: vi.fn().mockReturnValue(of(menus)),
+      setMenuVisibility: vi.fn().mockReturnValue(of({
+        ...menus[0],
+        roles: ['ADMIN'],
+      })),
+    };
+    await TestBed.configureTestingModule({
+      imports: [MenuManagementComponent],
+      providers: [{ provide: ApiService, useValue: api }],
+    }).compileComponents();
+
     const fixture = TestBed.createComponent(MenuManagementComponent);
     fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.selectedRole.set('TEACHER');
+    component.toggle(menus[0]);
 
-    expect(fixture.nativeElement.querySelector('ef-page-header')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('Role permissions');
-    expect(fixture.nativeElement.textContent).not.toContain('Add a menu');
-    expect(fixture.nativeElement.querySelector('form')).toBeNull();
-  });
-
-  it('updates role access for a menu', () => {
-    const component = TestBed.createComponent(MenuManagementComponent).componentInstance;
-    const studentsMenu = component.menus().find((menu) => menu.title === 'Students')!;
-
-    component.toggle(studentsMenu, 'TEACHER');
-
-    expect(component.menus().find((menu) => menu.title === 'Students')?.access).toEqual(['ADMIN']);
+    expect(api.setMenuVisibility).toHaveBeenCalledWith(1, 'TEACHER', false);
+    expect(component.menus()[0].roles).toEqual(['ADMIN']);
   });
 });

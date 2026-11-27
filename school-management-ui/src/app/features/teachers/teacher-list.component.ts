@@ -1,7 +1,13 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
-import { ApiService, CreatedMember, Teacher, TeacherAccount } from '../../core/api.service';
+import {
+  ApiService,
+  CreatedMember,
+  SchoolDepartment,
+  Teacher,
+  TeacherAccount,
+} from '../../core/api.service';
 import { BadgeComponent }      from '../../shared/badge.component';
 import { DataTableComponent }  from '../../shared/data-table.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
@@ -10,7 +16,7 @@ import { ModalComponent }      from '../../shared/modal.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { SearchBarComponent }  from '../../shared/search-bar.component';
 
-const BLANK: Teacher = { employeeId: '', name: '', subject: '', className: '', phone: '', email: '', status: 'ACTIVE' };
+const BLANK: Teacher = { employeeId: '', name: '', subject: '', department: '', className: '', phone: '', email: '', status: 'ACTIVE' };
 
 @Component({
   selector: 'app-teacher-list',
@@ -26,7 +32,7 @@ const BLANK: Teacher = { employeeId: '', name: '', subject: '', className: '', p
 export class TeacherListComponent implements OnInit {
   private api = inject(ApiService);
 
-  cols = ['Teacher', 'Subject', 'Class', 'Phone', 'Status', 'Login', ''];
+  cols = ['Teacher', 'Department / Subject', 'Class', 'Phone', 'Status', 'Login', ''];
 
   teachers  = signal<Teacher[]>([]);
   showModal = signal(false);
@@ -35,6 +41,7 @@ export class TeacherListComponent implements OnInit {
   error     = signal('');
   formError = signal('');
   accounts = signal<TeacherAccount[]>([]);
+  departments = signal<SchoolDepartment[]>([]);
   lastCreated = signal<CreatedMember | null>(null);
   accountTeacher = signal<Teacher | null>(null);
   accountDraft = { username: '', password: '' };
@@ -50,10 +57,12 @@ export class TeacherListComponent implements OnInit {
     forkJoin({
       teachers: this.api.teachers(q),
       accounts: this.api.teacherAccounts(),
+      departments: this.api.departments(),
     }).subscribe({
-      next: ({ teachers, accounts }) => {
+      next: ({ teachers, accounts, departments }) => {
         this.teachers.set(teachers);
         this.accounts.set(accounts);
+        this.departments.set(departments);
       },
       error: e   => this.error.set(e.message),
     });
@@ -144,6 +153,7 @@ export class TeacherListComponent implements OnInit {
       role: 'TEACHER',
       phone: this.draft.phone ?? '',
       subject: this.draft.subject ?? '',
+      department: this.draft.department ?? '',
       className: this.draft.className ?? '',
       section: '',
       parentName: '',

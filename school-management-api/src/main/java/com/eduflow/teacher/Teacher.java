@@ -24,6 +24,8 @@ public class Teacher extends SchoolScopedEntity {
     public String name;
 
     public String subject;
+    @Column(length = 120)
+    public String department;
     public String className;   // primary class assigned
     public String phone;
     public String email;

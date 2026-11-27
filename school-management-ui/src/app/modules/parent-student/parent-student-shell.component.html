@@ -2,10 +2,11 @@
     <div class="ps-shell parent-theme">
       <aside class="ps-sidebar" [class.collapsed]="collapsed()">
         <div class="ps-brand">
-          <span class="brand-icon">👨‍👧</span>
-          @if (!collapsed()) { <div class="brand-text"><b>Parent &amp; Student</b><small>EduFlow</small></div> }
+          <img class="brand-icon" [src]="schoolBranding.current().logoUrl" [alt]="schoolBranding.current().schoolName + ' logo'">
+          @if (!collapsed()) { <div class="brand-text"><b>Parent &amp; Student</b><small>{{ schoolBranding.current().schoolName }}</small></div> }
         </div>
         <nav>
+          @if (menuAccessError()) { <p class="menu-access-error" role="alert">{{ menuAccessError() }}</p> }
           @for (item of nav; track item.title) {
             <button class="nav-item" [class.active]="page() === item.title" (click)="page.set(item.title)" [title]="item.title">
               <i class="nav-icon">{{ navIcon(item.title) }}</i>

@@ -1,4 +1,6 @@
 ﻿import { Component, input, output, signal } from '@angular/core';
+import { inject } from '@angular/core';
+import { SchoolBrandingService } from '../../core/school-branding.service';
 import { StaffHomeComponent }       from './home/staff-home.component';
 import { StaffClassesComponent }    from './my-classes/staff-classes.component';
 import { StaffAttendanceComponent } from './attendance/staff-attendance.component';
@@ -20,10 +22,16 @@ const STAFF_NAV: { title: StaffPage }[] = [
   styleUrl: './staff-shell.component.scss',
 })
 export class StaffShellComponent {
+  readonly schoolBranding = inject(SchoolBrandingService);
   username    = input('');
   teacherName = input('Mrs. Priya Sharma');
+  visibleMenuTitles = input<string[] | null>(null);
+  menuAccessError = input('');
   back        = output<void>();
-  nav             = STAFF_NAV;
+  get nav() {
+    const visible = this.visibleMenuTitles();
+    return visible === null ? STAFF_NAV : STAFF_NAV.filter(item => visible.includes(item.title));
+  }
   page            = signal<StaffPage>('Home');
   collapsed       = signal(false);
   attendanceClass = signal('');

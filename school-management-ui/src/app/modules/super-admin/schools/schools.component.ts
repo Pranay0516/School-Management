@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService, CreatedSchool, SchoolSummary } from '../../../core/api.service';
 import { PageHeaderComponent } from '../../../shared/page-header.component';
@@ -10,7 +10,7 @@ import { PageHeaderComponent } from '../../../shared/page-header.component';
   templateUrl: './schools.component.html',
   styleUrl: './schools.component.scss',
 })
-export class SchoolsComponent implements OnInit {
+export class SchoolsComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -26,10 +26,18 @@ export class SchoolsComponent implements OnInit {
   readonly passwordSaving = signal(false);
   readonly passwordError = signal('');
   readonly passwordSuccess = signal('');
+  readonly selectedLogo = signal<File | null>(null);
+  readonly logoPreview = signal<string | null>(null);
+  readonly logoError = signal('');
+
+  schoolUrl(subdomain: string): string {
+    return `https://${subdomain}.skoolversa.in`;
+  }
 
   readonly form = this.formBuilder.nonNullable.group({
     schoolName: ['', [Validators.required, Validators.maxLength(120)]],
     schoolCode: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9]{2,12}$/)]],
+    subdomain: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,30}[A-Za-z0-9])$/)]],
     city: ['', [Validators.required, Validators.maxLength(120)]],
     adminName: ['', [Validators.required, Validators.maxLength(120)]],
     adminEmail: ['', [Validators.required, Validators.email, Validators.maxLength(191)]],
@@ -44,24 +52,69 @@ export class SchoolsComponent implements OnInit {
     this.loadSchools();
   }
 
+  ngOnDestroy(): void {
+    this.clearLogo();
+  }
+
   openCreate(): void {
+    this.clearLogo();
     this.form.reset();
     this.formError.set('');
+    this.logoError.set('');
     this.showForm.set(true);
   }
 
+  selectLogo(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.logoError.set('');
+    if (!file) {
+      this.clearLogo();
+      return;
+    }
+    if (!['image/png', 'image/jpeg'].includes(file.type)) {
+      this.clearLogo();
+      this.logoError.set('Choose a PNG or JPEG image.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 1_048_576) {
+      this.clearLogo();
+      this.logoError.set('Logo must be 1 MB or smaller.');
+      input.value = '';
+      return;
+    }
+    this.clearLogo();
+    this.selectedLogo.set(file);
+    this.logoPreview.set(URL.createObjectURL(file));
+  }
+
+  clearLogo(): void {
+    const preview = this.logoPreview();
+    if (preview) URL.revokeObjectURL(preview);
+    this.logoPreview.set(null);
+    this.selectedLogo.set(null);
+  }
+
+  closeCreate(): void {
+    if (this.saving()) return;
+    this.showForm.set(false);
+    this.clearLogo();
+  }
+
   createSchool(): void {
-    if (this.form.invalid || this.saving()) {
+    if (this.form.invalid || this.saving() || this.logoError()) {
       this.form.markAllAsTouched();
       return;
     }
     this.saving.set(true);
     this.formError.set('');
-    this.api.createSchool(this.form.getRawValue()).subscribe({
+    this.api.createSchool(this.form.getRawValue(), this.selectedLogo()).subscribe({
       next: school => {
         this.lastCreated.set(school);
         this.showForm.set(false);
         this.saving.set(false);
+        this.clearLogo();
         this.loadSchools();
       },
       error: error => {

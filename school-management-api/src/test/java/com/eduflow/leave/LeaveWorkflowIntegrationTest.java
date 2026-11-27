@@ -51,7 +51,8 @@ class LeaveWorkflowIntegrationTest {
                         .header("Authorization", bearer(superAdminToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CreateSchool(
-                                "Test School " + suffix, "S" + suffix.toUpperCase(), "Test City",
+                                "Test School " + suffix, "S" + suffix.toUpperCase(),
+                                ("s" + suffix).toLowerCase(), "Test City",
                                 "Test Admin", schoolAdminEmail, ADMIN_PASSWORD))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.adminCustomId").exists())
@@ -225,7 +226,7 @@ class LeaveWorkflowIntegrationTest {
                         .header("Authorization", bearer(superAdminToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CreateSchool(
-                                "School " + code, code, "Test City", "School Admin",
+                                "School " + code, code, code.toLowerCase(), "Test City", "School Admin",
                                 adminEmail, ADMIN_PASSWORD))))
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -254,7 +255,7 @@ class LeaveWorkflowIntegrationTest {
     }
 
     private record LoginRequest(String identifier, String password) {}
-    private record CreateSchool(String schoolName, String schoolCode, String city,
+    private record CreateSchool(String schoolName, String schoolCode, String subdomain, String city,
                                 String adminName, String adminEmail, String adminPassword) {}
     private record CreateMember(String name, String email, String password, String role,
                                 String phone, String subject, String className) {}

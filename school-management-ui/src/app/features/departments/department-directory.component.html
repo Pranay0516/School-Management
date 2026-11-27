@@ -1,0 +1,76 @@
+<section class="department-directory">
+  <header class="directory-heading">
+    <div>
+      <p class="directory-eyebrow">SCHOOL ORGANIZATION</p>
+      <h2>Department directory</h2>
+      <p>Create departments and assign teachers to their subject areas.</p>
+    </div>
+    <div class="directory-heading-actions">
+      @if (!loading() && !error()) {
+        <span class="department-total">{{ departments().length }} departments</span>
+      }
+      <button class="department-primary-action" type="button" (click)="openCreate()">+ Add department</button>
+    </div>
+  </header>
+
+  @if (showForm()) {
+    <form class="department-form" (ngSubmit)="save()">
+      <h3>{{ editing() ? 'Edit department' : 'Create department' }}</h3>
+      <label>
+        Department name
+        <input [(ngModel)]="draft.name" name="departmentName" maxlength="120" required />
+      </label>
+      <label>
+        Description <span>(optional)</span>
+        <textarea [(ngModel)]="draft.description" name="departmentDescription" maxlength="1000" rows="2"></textarea>
+      </label>
+      @if (formError()) { <p class="directory-error" role="alert">{{ formError() }}</p> }
+      <div class="department-form-actions">
+        <button type="button" class="department-secondary-action" (click)="closeForm()">Cancel</button>
+        <button type="submit" class="department-primary-action" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : (editing() ? 'Save changes' : 'Create department') }}
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (loading()) {
+    <p class="directory-message" role="status">Loading departments…</p>
+  } @else if (error()) {
+    <p class="directory-error" role="alert">{{ error() }}</p>
+  } @else if (departments().length) {
+    <div class="department-grid">
+      @for (department of departments(); track department.id) {
+        <article class="department-card">
+          <div class="department-card-heading">
+            <span class="department-icon" aria-hidden="true">{{ department.name.slice(0, 1) }}</span>
+            <span class="teacher-count">
+              {{ department.teacherCount }} {{ department.teacherCount === 1 ? 'teacher' : 'teachers' }}
+            </span>
+          </div>
+          <h3>{{ department.name }}</h3>
+          @if (department.description) { <p class="department-description">{{ department.description }}</p> }
+          <ul class="teacher-list" [attr.aria-label]="'Teachers in ' + department.name">
+            @for (teacher of department.teachers; track teacher.id) {
+              <li>
+                <span>{{ teacher.name }}</span>
+                @if (teacher.subject) { <small>{{ teacher.subject }}</small> }
+              </li>
+            }
+          </ul>
+          <div class="department-card-actions">
+            <button type="button" class="department-secondary-action" (click)="openEdit(department)">Edit</button>
+            <button
+              type="button"
+              class="department-delete-action"
+              [disabled]="department.teacherCount > 0"
+              [title]="department.teacherCount > 0 ? 'Reassign teachers before deleting' : 'Delete department'"
+              (click)="remove(department)">Delete</button>
+          </div>
+        </article>
+      }
+    </div>
+  } @else {
+    <p class="directory-message">No departments yet. Create one to assign teachers to a department.</p>
+  }
+</section>

@@ -8,17 +8,17 @@
 
       <ef-search-bar
         [(query)]="search"
-        placeholder="Search by name or subject"
+        placeholder="Search by name, subject, or department"
         (search)="load($event)" />
 
-      <ef-data-table [columns]="cols" style="--dt-cols: 2fr 1fr 1fr 1fr 1fr 1fr 80px">
+      <ef-data-table [columns]="cols" style="--dt-cols: 2fr 1.3fr 1fr 1fr 1fr 1.3fr 80px">
         @for (t of teachers(); track t.id) {
           <div class="dt-row">
             <div>
               <b>{{ t.name }}</b>
               <small>{{ t.employeeId }}</small>
             </div>
-            <span>{{ t.subject || '–' }}</span>
+            <span>{{ t.department || '–' }}<small>{{ t.subject || '–' }}</small></span>
             <span>{{ t.className || '–' }}</span>
             <span>{{ t.phone || '–' }}</span>
             <ef-badge [variant]="t.status === 'ACTIVE' ? 'success' : 'neutral'">{{ t.status }}</ef-badge>
@@ -64,6 +64,14 @@
             </ef-form-field>
             <ef-form-field label="Subject">
               <input [(ngModel)]="draft.subject" name="subject" />
+            </ef-form-field>
+            <ef-form-field label="Department">
+              <select [(ngModel)]="draft.department" name="department">
+                <option value="">Unassigned</option>
+                @for (department of departments(); track department.id) {
+                  <option [value]="department.name">{{ department.name }}</option>
+                }
+              </select>
             </ef-form-field>
             <ef-form-field label="Assigned Class">
               <input [(ngModel)]="draft.className" name="className" placeholder="e.g. X-A" />

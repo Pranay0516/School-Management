@@ -1,0 +1,51 @@
+<ef-page-header eyebrow="SCHOOL SETTINGS" title="School branding" />
+
+<section class="branding-card glass-card" aria-labelledby="branding-title">
+  <div class="branding-heading">
+    <div>
+      <h2 id="branding-title">Name and logo</h2>
+      <p>These details appear on your school’s sign-in page and workspace.</p>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <p class="status-text">Loading school branding…</p>
+  } @else {
+    <div class="branding-form">
+      <label class="school-name-field">
+        <span>School name</span>
+        <input
+          type="text"
+          name="schoolName"
+          maxlength="120"
+          [ngModelOptions]="{ standalone: true }"
+          [ngModel]="schoolName()"
+          (ngModelChange)="schoolName.set($event)"
+          autocomplete="organization" />
+      </label>
+
+      <div class="logo-editor">
+        <img [src]="displayedLogo()" [alt]="schoolName() + ' logo preview'" class="logo-preview" />
+        <div class="logo-controls">
+          <label class="upload-label">
+            Upload PNG or JPEG
+            <input type="file" accept="image/png,image/jpeg" (change)="onLogoSelected($event)" />
+          </label>
+          <button type="button" class="secondary-button" (click)="clearLogo()" [disabled]="!logoUrl() && !selectedLogo()">
+            Use Skoolversa logo
+          </button>
+          <small>Maximum 1 MB; up to 2048 × 2048 pixels. The image is stored with this school’s database record.</small>
+        </div>
+      </div>
+
+      @if (error()) { <p class="error-message" role="alert">{{ error() }}</p> }
+      @if (success()) { <p class="success-message" role="status">{{ success() }}</p> }
+
+      <div class="form-actions">
+        <button type="button" class="primary-button" (click)="save()" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : 'Save branding' }}
+        </button>
+      </div>
+    </div>
+  }
+</section>

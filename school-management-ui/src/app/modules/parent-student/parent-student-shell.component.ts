@@ -1,4 +1,5 @@
-﻿import { Component, input, output, signal } from '@angular/core';
+import { Component, inject, input, output, signal } from '@angular/core';
+import { SchoolBrandingService } from '../../core/school-branding.service';
 import { ParentHomeComponent }       from './home/parent-home.component';
 import { ParentAttendanceComponent } from './attendance/parent-attendance.component';
 import { ParentTimetableComponent }  from './timetable/parent-timetable.component';
@@ -24,11 +25,17 @@ const PS_NAV: { title: PSPage; icon: string }[] = [
   styleUrl: './parent-student-shell.component.scss',
 })
 export class ParentStudentShellComponent {
+  readonly schoolBranding = inject(SchoolBrandingService);
   username     = input('');
   studentName  = input('Aanya Mehta');
   studentClass = input('X-A');
+  visibleMenuTitles = input<string[] | null>(null);
+  menuAccessError = input('');
   back         = output<void>();
-  nav       = PS_NAV;
+  get nav() {
+    const visible = this.visibleMenuTitles();
+    return visible === null ? PS_NAV : PS_NAV.filter(item => visible.includes(item.title));
+  }
   page      = signal<PSPage>('Home');
   collapsed = signal(false);
   initials() { return this.studentName().split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase(); }

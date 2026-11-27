@@ -23,6 +23,7 @@ export interface Teacher {
   employeeId: string;
   name: string;
   subject?: string;
+  department?: string;
   className?: string;
   phone?: string;
   email?: string;
@@ -79,6 +80,21 @@ export interface Menu {
   roles?: string[];
 }
 
+export interface MenuConfiguration {
+  id: number;
+  title: string;
+  active: boolean;
+  roles: string[];
+  allowedRoles: string[];
+}
+
+export interface SchoolDepartment {
+  id: number;
+  name: string;
+  description: string | null;
+  teacherCount: number;
+}
+
 export interface TeacherAccount {
   id: number;
   username: string;
@@ -91,14 +107,23 @@ export interface SchoolSummary {
   schoolId: number;
   schoolName: string;
   schoolCode: string;
+  subdomain: string;
   city: string;
   active: boolean;
   adminCustomId: string | null;
 }
 
+export interface SchoolBranding {
+  schoolName: string;
+  schoolCode: string;
+  subdomain: string;
+  logoPath: string | null;
+}
+
 export interface CreateSchoolRequest {
   schoolName: string;
   schoolCode: string;
+  subdomain: string;
   city: string;
   adminName: string;
   adminEmail: string;
@@ -165,6 +190,7 @@ export interface CreateMemberRequest {
   role: 'TEACHER' | 'STUDENT';
   phone: string;
   subject: string;
+  department?: string;
   className: string;
   section: string;
   parentName: string;
@@ -324,6 +350,50 @@ export class ApiService {
 
   deleteTeacher(id: number): Observable<void> {
     return this.handle(this.http.delete<void>(`${this.base}/teachers/${id}`));
+  }
+
+  departments(): Observable<SchoolDepartment[]> {
+    return this.handle(this.http.get<SchoolDepartment[]>(`${this.base}/v1/admin/departments`));
+  }
+
+  createDepartment(department: { name: string; description: string }): Observable<SchoolDepartment> {
+    return this.handle(
+      this.http.post<SchoolDepartment>(`${this.base}/v1/admin/departments`, department),
+    );
+  }
+
+  updateDepartment(
+    id: number,
+    department: { name: string; description: string },
+  ): Observable<SchoolDepartment> {
+    return this.handle(
+      this.http.put<SchoolDepartment>(`${this.base}/v1/admin/departments/${id}`, department),
+    );
+  }
+
+  deleteDepartment(id: number): Observable<void> {
+    return this.handle(this.http.delete<void>(`${this.base}/v1/admin/departments/${id}`));
+  }
+
+  menuConfigurations(): Observable<MenuConfiguration[]> {
+    return this.handle(this.http.get<MenuConfiguration[]>(`${this.base}/menus`));
+  }
+
+  setMenuVisibility(
+    menuId: number,
+    role: string,
+    visible: boolean,
+  ): Observable<MenuConfiguration> {
+    return this.handle(
+      this.http.put<MenuConfiguration>(`${this.base}/menus/${menuId}/visibility`, {
+        role,
+        visible,
+      }),
+    );
+  }
+
+  myMenuAccess(): Observable<string[]> {
+    return this.handle(this.http.get<string[]>(`${this.base}/menus/my-access`));
   }
 
   teacherAccounts(): Observable<TeacherAccount[]> {
@@ -565,7 +635,31 @@ export class ApiService {
     );
   }
 
-  createSchool(request: CreateSchoolRequest): Observable<CreatedSchool> {
+  publicSchoolBranding(subdomain: string): Observable<SchoolBranding> {
+    return this.handle(
+      this.http.get<SchoolBranding>(`${this.base}/v1/public/branding/${encodeURIComponent(subdomain)}`),
+    );
+  }
+
+  schoolBranding(): Observable<SchoolBranding> {
+    return this.handle(this.http.get<SchoolBranding>(`${this.base}/v1/admin/school-branding`));
+  }
+
+  updateSchoolBranding(form: FormData): Observable<SchoolBranding> {
+    return this.handle(
+      this.http.put<SchoolBranding>(`${this.base}/v1/admin/school-branding`, form),
+    );
+  }
+
+  createSchool(request: CreateSchoolRequest, logo?: File | null): Observable<CreatedSchool> {
+    if (logo) {
+      const form = new FormData();
+      form.append('school', new Blob([JSON.stringify(request)], { type: 'application/json' }));
+      form.append('logo', logo, logo.name);
+      return this.handle(
+        this.http.post<CreatedSchool>(`${this.base}/v1/super-admin/schools`, form),
+      );
+    }
     return this.handle(
       this.http.post<CreatedSchool>(`${this.base}/v1/super-admin/schools`, request),
     );

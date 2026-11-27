@@ -14,6 +14,10 @@
     properties:
       hibernate:
         format_sql: true
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 2MB
 server:
   port: 8080
 app:

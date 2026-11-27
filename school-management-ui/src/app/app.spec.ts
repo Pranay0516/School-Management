@@ -64,6 +64,20 @@ describe('App', () => {
     expect(app.page()).toBe('Dashboard');
   });
 
+  it('applies persisted menu visibility without expanding role access', async () => {
+    const fixture = await createApp({
+      currentUser: signal<AuthUser | null>(null),
+      restoreSession: () => of(null),
+      signIn: () => of(user('TEACHER', 2, 'SCH01-TCH-1001', 'Demo Teacher')),
+      signOut: () => of(void 0),
+    });
+    const app = fixture.componentInstance;
+    app.role.set('TEACHER');
+    app.menuAccess.set(['Dashboard', 'School Branding']);
+
+    expect(app.visibleMenus.map(menu => menu.title)).toEqual(['Dashboard']);
+  });
+
   it('opens Leave Approvals when a leave notification is selected', async () => {
     const fixture = await createApp({
       currentUser: signal<AuthUser | null>(null),
@@ -91,6 +105,28 @@ describe('App', () => {
     app.signIn();
 
     expect(app.activeModule()).toBe('staff');
+  });
+
+  it('prefills the selected local demo role credentials', async () => {
+    const fixture = await createApp({
+      currentUser: signal<AuthUser | null>(null),
+      restoreSession: () => of(null),
+      signIn: () => of(user('ADMIN', 1, 'SCH01-ADM-0001')),
+      signOut: () => of(void 0),
+    });
+    const app = fixture.componentInstance;
+
+    app.selectDemoAccount(app.demoAccounts[1]);
+    expect(app.login).toEqual({
+      username: 'asha.menon@riverdale-demo.example.test',
+      password: 'SkoolversaDemo2026!',
+    });
+
+    app.selectDemoAccount(app.demoAccounts[2]);
+    expect(app.login).toEqual({
+      username: 'student001@riverdale-demo.example.test',
+      password: 'SkoolversaDemo2026!',
+    });
   });
 
   it('restores an existing teacher session to the teacher dashboard', async () => {

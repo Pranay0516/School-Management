@@ -30,8 +30,12 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   readonly currentUser = signal<AuthUser | null>(null);
 
-  signIn(identifier: string, password: string): Observable<AuthUser> {
-    return this.http.post<AuthResponse>(`${API_BASE_URL}/v1/auth/login`, { identifier, password }).pipe(
+  signIn(identifier: string, password: string, tenantSlug: string | null = null): Observable<AuthUser> {
+    return this.http.post<AuthResponse>(`${API_BASE_URL}/v1/auth/login`, {
+      identifier,
+      password,
+      tenantSlug,
+    }).pipe(
       map(response => this.asUser(response, response.accessToken ?? '')),
       tap(user => {
         sessionStorage.setItem(AUTH_TOKEN_STORAGE_KEY, user.accessToken);

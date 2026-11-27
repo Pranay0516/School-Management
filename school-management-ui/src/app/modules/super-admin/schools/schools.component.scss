@@ -3,6 +3,8 @@
 .school-list-head, .school-row { display: grid; grid-template-columns: 2fr 1fr 1fr .7fr 2fr; gap: 14px; align-items: center; padding: 13px 10px; border-bottom: 1px solid var(--border); }
 .school-list-head { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .school-row { color: var(--text); font-size: 13px; }
+.school-identity { display: grid; gap: 4px; min-width: 0; }
+.school-identity a, .created-banner a { color: var(--primary); font-size: 11px; overflow-wrap: anywhere; }
 .school-row code, .created-banner code { color: var(--primary); font-weight: 800; }
 .school-row .inactive { color: #a23b4c; }
 .school-actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -10,7 +12,7 @@
 .school-actions .disable-btn { border-color: #e6b5bd; color: #a23b4c; }
 .school-actions button:disabled, .edit-password-btn:disabled { cursor: wait; opacity: .6; }
 .empty-message { padding: 24px 8px; color: var(--muted); font-size: 13px; }
-.created-banner { display: grid; grid-template-columns: 1fr 1fr 1fr auto auto; align-items: center; gap: 12px; margin-top: 16px; padding: 14px; border: 1px solid #9bd8b2; border-radius: 10px; background: #eaf8ef; color: #17633c; font-size: 13px; }
+.created-banner { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr auto auto; align-items: center; gap: 12px; margin-top: 16px; padding: 14px; border: 1px solid #9bd8b2; border-radius: 10px; background: #eaf8ef; color: #17633c; font-size: 13px; }
 .dismiss-btn { border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; }
 .error-msg { color: #b4233d; font-size: 13px; }
 .success-msg { color: #17633c; font-size: 13px; }
@@ -20,6 +22,12 @@
 .create-panel > p { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .form-grid label { display: grid; gap: 6px; color: var(--text); font-size: 12px; font-weight: 700; }
+.form-grid .logo-field { display: grid; align-content: start; gap: 6px; color: var(--text); font-size: 12px; font-weight: 700; }
+.logo-field > label span, .logo-field > small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.logo-field input { width: 100%; color: var(--text); font: inherit; }
+.logo-field .field-error { color: #b4233d; }
+.logo-preview { display: flex; align-items: center; gap: 12px; }
+.logo-preview img { width: 64px; height: 64px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: white; }
 .form-grid input { width: 100%; min-height: 40px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-strong); color: var(--text); padding: 9px 10px; }
 .form-grid small { color: var(--muted); font-size: 11px; font-weight: 400; }
 .password-field { display: grid; gap: 6px; color: var(--text); font-size: 12px; font-weight: 700; }

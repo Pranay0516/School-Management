@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Skoolversa brings student and staff records, attendance, timetables, exams, fees, and family updates together in a school management platform."
+    />
+    <meta name="theme-color" content="#fffaf5" />
+    <title>Skoolversa — School management, made clearer</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/skoolversa-mark.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./script.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <nav class="navigation container" aria-label="Main navigation">
+        <a class="brand" href="#home" aria-label="Skoolversa home">
+          <img src="./assets/skoolversa-mark.svg" alt="" width="42" height="42" />
+          <span>skoolversa</span>
+        </a>
+
+        <button
+          class="menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="primary-menu"
+          aria-label="Open navigation menu"
+        >
+          <span></span><span></span>
+        </button>
+
+        <div class="navigation-links" id="primary-menu">
+          <a href="#experience">See inside</a>
+          <a href="#platform">Platform</a>
+          <a href="#who-its-for">Who it’s for</a>
+          <a href="#why-skoolversa">Why Skoolversa</a>
+          <a class="button button-small button-outline" href="http://demo101.localhost:4200/?demo=1" target="_blank" rel="noopener noreferrer">Try the demo <span aria-hidden="true">↗</span></a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero section-space" id="home">
+        <div class="hero-grid container">
+          <div class="hero-copy reveal">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> One connected school workspace</p>
+            <h1>Bring school life together.<br /><span>Make the day clearer.</span></h1>
+            <p class="hero-description">
+              From student and staff records to attendance, timetables, exams, and fees, Skoolversa
+              helps your school organize everyday work in one easy-to-follow platform.
+            </p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="http://demo101.localhost:4200/?demo=1" target="_blank" rel="noopener noreferrer">Try the demo <span aria-hidden="true">↗</span></a>
+              <a class="button button-text" href="#experience">See the experience <span aria-hidden="true">↓</span></a>
+            </div>
+            <div class="hero-note">
+              <span class="note-check" aria-hidden="true">✓</span>
+              Workspaces for administrators, teachers, students, and families
+            </div>
+          </div>
+
+          <div class="hero-art reveal" aria-label="Illustration of a welcoming school and its connected community">
+            <div class="art-glow"></div>
+            <img class="campus-image" src="./assets/school-community.svg" alt="A bright school building surrounded by its community" />
+            <div class="float-card attendance-card">
+              <span class="float-icon float-icon-green" aria-hidden="true">✓</span>
+              <span><strong>Attendance</strong><small>Today’s classes, in sync</small></span>
+            </div>
+            <div class="float-card fees-card">
+              <span class="float-icon float-icon-orange" aria-hidden="true">₹</span>
+              <span><strong>Fee updates</strong><small>Clear, timely, organized</small></span>
+            </div>
+            <div class="art-caption"><span></span> One school. One shared picture.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="trust-strip" aria-label="Platform benefits">
+        <div class="trust-content container">
+          <p>One platform for the everyday school journey</p>
+          <span><b aria-hidden="true">✦</b> School operations</span>
+          <span><b aria-hidden="true">✦</b> Teaching and learning</span>
+          <span><b aria-hidden="true">✦</b> Family updates</span>
+        </div>
+      </section>
+
+      <section class="product-tour section-space" id="experience">
+        <div class="container product-grid">
+          <div class="product-copy reveal">
+            <p class="eyebrow">A LOOK INSIDE SKOOLVERSA</p>
+            <h2>Your school’s identity, <span>with its own front door.</span></h2>
+            <p>
+              Give your school community a familiar place to sign in, then guide each person to a
+              workspace built around their role. School branding and a dedicated subdomain make
+              the experience feel connected to your school.
+            </p>
+            <ul class="product-points">
+              <li><span>✓</span> Use your school’s name and logo</li>
+              <li><span>✓</span> A school-specific web address</li>
+              <li><span>✓</span> Sign in with an email or school ID</li>
+            </ul>
+            <a class="button button-primary" href="#platform">See what the platform does <span aria-hidden="true">→</span></a>
+          </div>
+          <figure class="app-window reveal">
+            <div class="product-view-switch" role="group" aria-label="Choose a product screen">
+              <button type="button" data-product-view="dashboard" aria-pressed="false" aria-controls="product-screenshot">Platform overview</button>
+              <button type="button" data-product-view="login" aria-pressed="true" aria-controls="product-screenshot">School sign-in</button>
+            </div>
+            <div class="window-toolbar">
+              <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span data-product-title>Riverdale Academy · School sign-in</span>
+              <span class="window-lock" aria-label="Local product screenshot">●</span>
+            </div>
+            <img
+              id="product-screenshot"
+              src="./assets/app-login.png"
+              alt="Skoolversa sign-in page branded for Riverdale Academy, with email or school ID and password fields."
+              width="1600"
+              height="2000"
+              loading="lazy"
+            />
+            <figcaption data-product-caption>Real Skoolversa school sign-in · sample school branding</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="platform section-space" id="platform">
+        <div class="container">
+          <div class="section-heading reveal">
+            <p class="eyebrow">THE PLATFORM</p>
+            <h2>The school day, <span>from one connected platform.</span></h2>
+            <p>
+              Skoolversa organizes the practical work behind a school day—from keeping records
+              current to sharing the information students and families need.
+            </p>
+          </div>
+
+          <div class="feature-layout">
+            <article class="feature-card feature-card-large reveal">
+              <div class="feature-icon feature-icon-orange" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M5 5.5h14v14H5zM8 3v5m8-5v5M5 10h14m-9 4h4m-4 3h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <h3>Attendance and follow-up</h3>
+              <p>Record attendance and give staff and families a clearer view of student attendance information.</p>
+              <div class="mini-attendance" aria-label="Illustration of an attendance overview">
+                <div class="mini-topline"><span>Attendance workspace</span><strong>Daily view</strong></div>
+                <div class="mini-legend"><span><i></i> Class records</span><span><i></i> Student history</span></div>
+              </div>
+            </article>
+
+            <article class="feature-card reveal">
+              <div class="feature-icon feature-icon-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5v17m5-13.5c0-1.6-1.4-2.7-5-2.7S7 5.4 7 7s1.3 2.4 5 3.2 5 1.8 5 3.8-1.4 3.4-5 3.4-5-1.2-5-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </div>
+              <h3>Fee records and dues</h3>
+              <p>Keep fee information organized and make pending dues easier for school teams to review.</p>
+              <div class="fee-summary"><span>Fee workspace</span><strong>Records &amp; status</strong></div>
+            </article>
+
+            <article class="feature-card reveal">
+              <div class="feature-icon feature-icon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M16 20v-1.7a3.3 3.3 0 0 0-3.3-3.3H6.3A3.3 3.3 0 0 0 3 18.3V20m6.5-8a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm11.5 8v-1.7a3.3 3.3 0 0 0-2.5-3.2M15.5 4.1a4 4 0 0 1 0 7.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </div>
+              <h3>Student and staff records</h3>
+              <p>Bring essential student, teacher, and member details into a shared school system.</p>
+              <div class="people-summary"><span class="avatar avatar-peach">A</span><span class="avatar avatar-mint">M</span><span class="avatar avatar-lavender">S</span><span class="people-label">Your school community</span></div>
+            </article>
+
+            <article class="feature-card reveal">
+              <div class="feature-icon feature-icon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M4 5h16v14H4zM8 3v4m8-4v4M4 9h16m-12 4h3m-3 3h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <h3>Teaching and academics</h3>
+              <p>Give teachers a workspace for their classes, timetables, attendance, and exam papers.</p>
+              <div class="fee-summary"><span>Teacher workspace</span><strong>Classes &amp; exams</strong></div>
+            </article>
+
+            <article class="feature-card reveal">
+              <div class="feature-icon feature-icon-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M4 5.5h16v11H9l-5 3v-14ZM8 9h8m-8 3h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <h3>A closer family connection</h3>
+              <p>Families and students can check attendance, timetables, results, fee details, and school notices.</p>
+              <div class="fee-summary"><span>Family workspace</span><strong>Updates &amp; progress</strong></div>
+            </article>
+
+            <article class="feature-card reveal">
+              <div class="feature-icon feature-icon-orange" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M4 20V8l8-5 8 5v12H4Zm5 0v-7h6v7M8 9h.01M16 9h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <h3>Your school, your identity</h3>
+              <p>Make sign-in recognizable with your school branding and subdomain. Platform administrators can also manage school registrations and plans.</p>
+              <div class="fee-summary"><span>School presence</span><strong>Name, logo &amp; URL</strong></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="roles section-space" id="who-its-for">
+        <div class="container roles-grid">
+          <div class="roles-copy reveal">
+            <p class="eyebrow">BUILT FOR YOUR SCHOOL COMMUNITY</p>
+            <h2>A better day for <span>every role.</span></h2>
+            <p>People see the parts of the school platform that support their day, helping each role stay focused on the work in front of them.</p>
+            <a class="button button-primary" href="#experience">See the school experience <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="role-list">
+            <article class="role-item reveal"><span class="role-number">01</span><div><h3>School administrators</h3><p>Manage school records and review attendance, fee dues, staff, and school settings from an administrative workspace.</p></div><span class="role-arrow" aria-hidden="true">↗</span></article>
+            <article class="role-item reveal"><span class="role-number">02</span><div><h3>Teachers</h3><p>Open your classes, timetable, attendance tools, exam papers, and leave workspace in one place.</p></div><span class="role-arrow" aria-hidden="true">↗</span></article>
+            <article class="role-item reveal"><span class="role-number">03</span><div><h3>Students and families</h3><p>Find attendance, timetable, results, fee information, and school notices in a dedicated school portal.</p></div><span class="role-arrow" aria-hidden="true">↗</span></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="why section-space" id="why-skoolversa">
+        <div class="container why-grid">
+          <div class="why-visual reveal">
+            <div class="why-note"><span class="note-icon" aria-hidden="true">✦</span><strong>Clear by design</strong><small>Less clutter. More clarity.</small></div>
+            <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+            <div class="why-logo"><img src="./assets/skoolversa-mark.svg" alt="" /><span>One connected<br />school community</span></div>
+            <span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span><span class="orbit-dot dot-three"></span>
+          </div>
+          <div class="why-copy reveal">
+            <p class="eyebrow">DESIGNED AROUND SCHOOL WORK</p>
+            <h2>Useful tools for the work <span>behind every school day.</span></h2>
+            <p>School life involves many people and many small but important tasks. Skoolversa gives those tasks a shared digital home, with different workspaces for the people who use them.</p>
+            <ul class="benefit-list">
+              <li><span>✓</span> Connected administration, teaching, and family views</li>
+              <li><span>✓</span> Workspaces shaped around each role</li>
+              <li><span>✓</span> Your school name, logo, and subdomain</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="get-started section-space" id="get-started">
+        <div class="container">
+          <div class="cta-panel reveal">
+            <div class="cta-decoration cta-decoration-one"></div><div class="cta-decoration cta-decoration-two"></div>
+            <div class="cta-content">
+              <p class="eyebrow">BRING YOUR SCHOOL WORKFLOWS TOGETHER</p>
+              <h2>Make the everyday<br />work feel clearer.</h2>
+              <p>Explore how Skoolversa supports school administrators, teachers, students, and families across the school day.</p>
+              <a class="button button-light" href="http://demo101.localhost:4200/?demo=1" target="_blank" rel="noopener noreferrer">Try the demo <span aria-hidden="true">↗</span></a>
+            </div>
+            <img class="cta-image" src="./assets/school-community.svg" alt="" aria-hidden="true" />
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-main">
+        <a class="brand" href="#home">
+          <img src="./assets/skoolversa-mark.svg" alt="" width="38" height="38" />
+          <span>skoolversa</span>
+        </a>
+        <p>School life, a little simpler.</p>
+        <a class="footer-top" href="#home">Back to top ↑</a>
+      </div>
+      <div class="container footer-bottom">
+        <span>© <span id="current-year">2026</span> Skoolversa</span>
+        <span>Made for the people who make school happen.</span>
+      </div>
+    </footer>
+  </body>
+</html>

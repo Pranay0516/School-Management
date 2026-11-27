@@ -2,10 +2,22 @@ CREATE TABLE schools (
     id BIGINT NOT NULL AUTO_INCREMENT,
     name VARCHAR(120) NOT NULL,
     code VARCHAR(12) NOT NULL,
+    subdomain VARCHAR(32) NOT NULL,
     city VARCHAR(120),
     active BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT pk_schools PRIMARY KEY (id),
-    CONSTRAINT uk_school_code UNIQUE (code)
+    CONSTRAINT uk_school_code UNIQUE (code),
+    CONSTRAINT uk_school_subdomain UNIQUE (subdomain)
+);
+
+CREATE TABLE school_branding (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    school_id BIGINT NOT NULL,
+    logo_data LONGBLOB,
+    logo_content_type VARCHAR(50),
+    CONSTRAINT pk_school_branding PRIMARY KEY (id),
+    CONSTRAINT uk_school_branding_school UNIQUE (school_id),
+    CONSTRAINT fk_school_branding_school FOREIGN KEY (school_id) REFERENCES schools (id)
 );
 
 CREATE TABLE school_id_sequences (

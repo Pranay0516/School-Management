@@ -20,6 +20,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -36,7 +37,9 @@ public class SchoolOnboardingService {
     private final SchoolProfileRepository profiles;
     private final MenuRepository menus;
     private final TeacherRepository teachers;
+    private final SchoolDepartmentRepository departments;
     private final StudentRepository students;
+    private final SchoolBrandingService branding;
 
     public SchoolOnboardingService(
             SchoolRepository schools,
@@ -47,7 +50,9 @@ public class SchoolOnboardingService {
             SchoolProfileRepository profiles,
             MenuRepository menus,
             TeacherRepository teachers,
-            StudentRepository students) {
+            SchoolDepartmentRepository departments,
+            StudentRepository students,
+            SchoolBrandingService branding) {
         this.schools = schools;
         this.sequences = sequences;
         this.ids = ids;
@@ -56,17 +61,30 @@ public class SchoolOnboardingService {
         this.profiles = profiles;
         this.menus = menus;
         this.teachers = teachers;
+        this.departments = departments;
         this.students = students;
+        this.branding = branding;
     }
 
     @Transactional
     public SchoolCreated createSchool(CreateSchoolRequest request) {
+        return createSchool(request, null);
+    }
+
+    @Transactional
+    public SchoolCreated createSchool(CreateSchoolRequest request, MultipartFile logo) {
         String code = request.schoolCode().trim().toUpperCase();
+        String subdomain = normalizeSubdomain(request.subdomain());
         if (schools.existsByCodeIgnoreCase(code)) {
             throw new IllegalArgumentException("That school code is already registered.");
         }
+        if (schools.existsBySubdomainIgnoreCase(subdomain)
+                || schools.existsBySubdomainIsNullAndCodeIgnoreCase(subdomain)) {
+            throw new IllegalArgumentException("That school subdomain is already registered.");
+        }
         School school = schools.saveAndFlush(
-                new School(request.schoolName().trim(), code, request.city().trim()));
+                new School(request.schoolName().trim(), code, subdomain, request.city().trim()));
+        branding.addLogoToSchool(school, logo);
         for (SchoolIdSequence.MemberRole role : SchoolIdSequence.MemberRole.values()) {
             sequences.save(new SchoolIdSequence(school, role, SchoolIdGenerator.initialValue(role)));
         }
@@ -86,7 +104,8 @@ public class SchoolOnboardingService {
         profiles.save(profile);
         seedSchoolMenus(school);
         return new SchoolCreated(school.getId(), school.getName(), school.getCode(),
-                school.getCity(), school.isActive(), primaryAdmin.getCustomId(), primaryAdmin.getEmail());
+                school.getSubdomain(), school.getCity(), school.isActive(),
+                primaryAdmin.getCustomId(), primaryAdmin.getEmail());
     }
 
     @Transactional(readOnly = true)
@@ -98,7 +117,8 @@ public class SchoolOnboardingService {
                         UserAccount::getCustomId,
                         (first, ignored) -> first));
         return schools.findAll().stream().map(school -> new SchoolSummary(
-                school.getId(), school.getName(), school.getCode(), school.getCity(), school.isActive(),
+                school.getId(), school.getName(), school.getCode(), school.getSubdomain(),
+                school.getCity(), school.isActive(),
                 adminCustomIds.get(school.getId())))
                 .toList();
     }
@@ -108,7 +128,8 @@ public class SchoolOnboardingService {
         School school = schools.findById(schoolId)
                 .orElseThrow(() -> new EntityNotFoundException("School not found."));
         school.setActive(active);
-        return new SchoolSummary(school.getId(), school.getName(), school.getCode(), school.getCity(),
+        return new SchoolSummary(school.getId(), school.getName(), school.getCode(), school.getSubdomain(),
+                school.getCity(),
                 school.isActive(), accounts.findBySchool_IdAndRole(schoolId, UserAccount.Role.ADMIN)
                         .map(UserAccount::getCustomId).orElse(null));
     }
@@ -118,6 +139,18 @@ public class SchoolOnboardingService {
         UserAccount admin = accounts.findBySchool_IdAndRole(schoolId, UserAccount.Role.ADMIN)
                 .orElseThrow(() -> new EntityNotFoundException("Primary school admin not found."));
         admin.updatePasswordHash(passwordEncoder.encode(password));
+    }
+
+    private String normalizeSubdomain(String value) {
+        if (value == null || !value.matches("(?i)[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])")) {
+            throw new IllegalArgumentException(
+                    "Subdomain must be 2-32 letters, numbers, or hyphens, and cannot start or end with a hyphen.");
+        }
+        String subdomain = value.toLowerCase(java.util.Locale.ROOT);
+        if (Set.of("www", "api", "app", "admin", "superadmin", "localhost").contains(subdomain)) {
+            throw new IllegalArgumentException("That subdomain is reserved.");
+        }
+        return subdomain;
     }
 
     @Transactional
@@ -133,12 +166,14 @@ public class SchoolOnboardingService {
         String customId = ids.nextId(schoolId, sequenceRole);
         String hashedPassword = passwordEncoder.encode(request.password());
         if (sequenceRole == SchoolIdSequence.MemberRole.TEACHER) {
+            validateDepartment(request.department(), schoolId);
             Teacher teacher = new Teacher();
             teacher.employeeId = customId;
             teacher.name = request.name().trim();
             teacher.email = email;
             teacher.phone = request.phone();
             teacher.subject = request.subject();
+            teacher.department = request.department();
             teacher.className = request.className();
             teacher.setSchool(school);
             Teacher saved = teachers.save(teacher);
@@ -164,6 +199,13 @@ public class SchoolOnboardingService {
                     request.name().trim(), email);
         }
         throw new AccessDeniedException("School admins can only onboard teachers and students.");
+    }
+
+    private void validateDepartment(String departmentName, Long schoolId) {
+        if (departmentName == null || departmentName.isBlank()) return;
+        if (!departments.existsByNameIgnoreCaseAndSchool_Id(departmentName.trim(), schoolId)) {
+            throw new IllegalArgumentException("Select a department that exists in this school.");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -217,6 +259,9 @@ public class SchoolOnboardingService {
     public record CreateSchoolRequest(
             @NotBlank @Size(max = 120) String schoolName,
             @NotBlank @Pattern(regexp = "[A-Za-z0-9]{2,12}") String schoolCode,
+            @NotBlank @Size(min = 2, max = 32)
+            @Pattern(regexp = "(?i)[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])")
+            String subdomain,
             @NotBlank @Size(max = 120) String city,
             @NotBlank @Size(max = 120) String adminName,
             @NotBlank @Email @Size(max = 191) String adminEmail,
@@ -229,6 +274,7 @@ public class SchoolOnboardingService {
             @NotBlank String role,
             String phone,
             String subject,
+            String department,
             @NotBlank String className,
             String section,
             String parentName,
@@ -242,10 +288,12 @@ public class SchoolOnboardingService {
         }
     }
 
-    public record SchoolCreated(Long schoolId, String schoolName, String schoolCode, String city, boolean active,
+    public record SchoolCreated(Long schoolId, String schoolName, String schoolCode, String subdomain,
+                                String city, boolean active,
                                 String adminCustomId, String adminEmail) {}
     public record SchoolSummary(
-            Long schoolId, String schoolName, String schoolCode, String city, boolean active, String adminCustomId) {}
+            Long schoolId, String schoolName, String schoolCode, String subdomain, String city,
+            boolean active, String adminCustomId) {}
     public record SchoolStatusRequest(boolean active) {}
     public record ChangeAdminPasswordRequest(@NotBlank @Size(min = 8, max = 72) String password) {}
     public record MemberCreated(

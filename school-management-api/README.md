@@ -41,6 +41,26 @@ production; automatic `update` is retained for the existing development workflow
 The application does not fall back to an in-memory database. If MySQL is unavailable or its
 credentials are rejected, startup fails and Maven reports the datasource connection error.
 
+School admins can update their school's display name and PNG/JPEG logo from **School Branding**.
+Logo bytes are stored in a separate MySQL branding record (1 MB maximum). Super admins set a
+unique school subdomain when registering each school; branding and login tenant checks use that
+subdomain (for example, `riverdale.skoolversa.in`). Provision wildcard DNS and TLS for
+`*.skoolversa.in` and route those hosts to the frontend before enabling school subdomains.
+For local development, open `http://riverdale.localhost:4200` (replace `riverdale` with the
+configured subdomain) to preview that school's branding. Existing schools fall back to their
+lowercase school code until migrated.
+For an existing database, apply `src/main/resources/db/tenancy/mysql-school-branding-upgrade.sql`
+before starting with `ddl-auto: validate`.
+For an existing database, also apply the matching
+`src/main/resources/db/tenancy/mysql-school-subdomains-upgrade.sql` or
+`src/main/resources/db/tenancy/postgresql-school-subdomains-upgrade.sql` once before starting
+with `ddl-auto: validate`. This backfills current schools with their lowercase school codes.
+For an existing database with teacher department labels, apply the matching
+`src/main/resources/db/tenancy/mysql-school-departments-upgrade.sql` or
+`src/main/resources/db/tenancy/postgresql-school-departments-upgrade.sql` after the teacher
+department column migration. It creates school-scoped department records from existing teacher
+assignments.
+
 ## UAT and production profiles
 
 Activate the Spring profile with `SPRING_PROFILES_ACTIVE=uat` or
@@ -115,8 +135,17 @@ profiles and externally managed secrets.
   school's primary admin password. The new password must be 8–72 characters.
 - `POST /api/v1/admin/members` creates a `TEACHER` or `STUDENT` record and login account.
 - `GET /api/v1/admin/members` lists records belonging to the signed-in admin's school.
+- `/api/v1/admin/departments` supports admin-only list/create/update/delete operations for
+  school-scoped departments. Assigned departments are selectable on teacher records.
+- Admins configure visible menus per role in **Menu Management**; `/api/menus/my-access` returns
+  the signed-in school account's configured navigation. Visibility settings do not grant
+  permissions to roles that are not already allowed for a menu.
 
-School provisioning accepts the school name/code/city and primary admin name/email/password.
+School provisioning accepts the school name/code/subdomain/city, optional PNG/JPEG school logo,
+and primary admin name/email/password. Logos are validated and saved with school creation; invalid
+uploads prevent the school from being created. Subdomains are lowercase DNS labels (2-32 letters, numbers, or interior
+hyphens); reserved platform names cannot be used. The school URL is shown in the school list and
+creation confirmation.
 The generated admin ID is returned as `adminCustomId`. The email is contact data; the generated
 custom ID is the login identifier. Member provisioning uses a reactive role selector and returns
 the generated custom ID after creation.
@@ -125,6 +154,9 @@ School codes are normalized to uppercase and uniquely constrained. The `school_i
 table has one row per school/role, a unique `(school_id, role)` constraint, and a pessimistically
 locked counter. It starts at 0001 for admins, 1001 for teachers, and 2001 for students. The
 resulting IDs are `<CODE>-ADM-0001`, `<CODE>-TCH-1001`, and `<CODE>-STD-2001`.
+Teachers may be assigned a department; the School Portal's read-only Departments directory groups
+staff by that value. Apply the dialect-specific `*-teacher-department-upgrade.sql` migration
+before deploying with `SPRING_JPA_HIBERNATE_DDL_AUTO=validate`.
 
 Dialect-specific core DDL is provided in
 [`db/tenancy/mysql.sql`](./src/main/resources/db/tenancy/mysql.sql) and

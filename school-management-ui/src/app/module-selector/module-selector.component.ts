@@ -1,4 +1,6 @@
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
+import { UpperCasePipe } from '@angular/common';
+import { SchoolBrandingService } from '../core/school-branding.service';
 
 export type ModuleId = 'super-admin' | 'school-portal' | 'parent-student' | 'staff';
 
@@ -54,10 +56,12 @@ const MODULES: ModuleCard[] = [
 @Component({
   selector: 'app-module-selector',
   standalone: true,
+  imports: [UpperCasePipe],
   templateUrl: './module-selector.component.html',
   styleUrl: './module-selector.component.scss',
 })
 export class ModuleSelectorComponent {
+  readonly schoolBranding = inject(SchoolBrandingService);
   role   = input('ADMIN');
   select = output<ModuleId>();
 

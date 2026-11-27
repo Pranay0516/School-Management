@@ -1,54 +1,69 @@
 <section class="menu-management">
   <article class="glass-card panel">
-    <ef-page-header eyebrow="SCHOOL SETTINGS" title="Menu access" />
+    <ef-page-header eyebrow="SCHOOL SETTINGS" title="Menu visibility" />
     <section class="permissions-section" aria-labelledby="permissions-title">
       <header class="permissions-header">
         <div>
-          <p class="eyebrow">ACCESS CONTROL</p>
-          <h3 id="permissions-title">Role permissions</h3>
-          <p class="muted">Select the roles that should have access to each menu.</p>
+          <p class="eyebrow">ADMIN CONTROLS</p>
+          <h3 id="permissions-title">Choose menus for each role</h3>
+          <p class="muted">Select a role, then show or hide its available navigation menus.</p>
         </div>
-        <span class="menu-count">{{ menus().length }} {{ menus().length === 1 ? 'menu' : 'menus' }}</span>
+        <label class="role-picker">
+          Configure role
+          <select
+            [ngModel]="selectedRole()"
+            (ngModelChange)="selectedRole.set($event)">
+            @for (role of roles; track role) {
+              <option [value]="role">{{ role | titlecase }}</option>
+            }
+          </select>
+        </label>
       </header>
 
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col" class="menu-column">Menu</th>
-              @for (role of roles; track role) {
-                <th scope="col">{{ role | titlecase }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (menu of menus(); track menu.title) {
+      @if (error()) { <p class="menu-error" role="alert">{{ error() }}</p> }
+
+      @if (loading()) {
+        <p class="menu-loading" role="status">Loading menu settings…</p>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
               <tr>
-                <th scope="row">
-                  <span class="menu-name">{{ menu.title }}</span>
-                  <span class="access-summary">{{ menu.access.length }} of {{ roles.length }} roles</span>
-                </th>
-                @for (role of roles; track role) {
+                <th scope="col" class="menu-column">Navigation menu</th>
+                <th scope="col">{{ selectedRole() | titlecase }} visibility</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (menu of menus(); track menu.id) {
+                <tr>
+                  <th scope="row">
+                    <span class="menu-name">{{ menu.title }}</span>
+                    <span class="access-summary">
+                      {{ canToggle(menu) ? 'Available to this role' : 'Not available to this role' }}
+                    </span>
+                  </th>
                   <td>
                     <label class="permission-control">
                       <input
                         type="checkbox"
-                        [checked]="menu.access.includes(role)"
-                        (change)="toggle(menu, role)">
+                        [checked]="isVisible(menu)"
+                        [disabled]="!canToggle(menu) || savingMenuId() !== null"
+                        [attr.aria-label]="'Show ' + menu.title + ' for ' + (selectedRole() | titlecase)"
+                        (change)="toggle(menu)">
                       <span class="permission-check" aria-hidden="true"></span>
-                      <span class="sr-only">Allow {{ role | titlecase }} access to {{ menu.title }}</span>
+                      <span class="visibility-state">{{ isVisible(menu) ? 'Shown' : 'Hidden' }}</span>
                     </label>
                   </td>
-                }
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
 
       <footer class="permissions-note">
         <span class="note-icon" aria-hidden="true">i</span>
-        <p>Changes apply to everyone with the selected role.</p>
+        <p>These settings control navigation visibility only. Access permissions are unchanged. Menu Management stays visible to admins.</p>
       </footer>
     </section>
   </article>

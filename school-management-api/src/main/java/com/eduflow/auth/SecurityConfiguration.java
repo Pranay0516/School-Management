@@ -47,10 +47,10 @@ public class SecurityConfiguration {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.cors.allowed-origins:http://localhost:4200,http://127.0.0.1:4200}")
+            @Value("${app.cors.allowed-origins:http://localhost:4200,http://127.0.0.1:4200,http://*.localhost:4200}")
             String allowedOrigins) {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
+        configuration.setAllowedOriginPatterns(Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty())
                 .toList());
@@ -76,9 +76,14 @@ public class SecurityConfiguration {
                 .authenticationProvider(authenticationProvider)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/v1/auth/login").permitAll()
+                        .requestMatchers("/api/v1/public/**").permitAll()
                         .requestMatchers("/api/v1/super-admin/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers("/api/v1/admin/school-branding/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/members/**", "/api/admin/**",
-                                "/api/teachers/**", "/api/students/**", "/api/menus/**").hasRole("ADMIN")
+                                "/api/v1/admin/departments/**",
+                                "/api/teachers/**", "/api/students/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/menus/my-access").authenticated()
+                        .requestMatchers("/api/menus/**").hasRole("ADMIN")
                         .requestMatchers("/api/leaves/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/leaves/*/approve", "/api/leaves/*/reject",
                                 "/api/exam-papers/*/approve").hasRole("ADMIN")

@@ -8,7 +8,8 @@
 
     @if (lastCreated(); as created) {
       <p class="created-member" role="status">
-        {{ created.role }} account created: <strong>{{ created.customId }}</strong>
+        {{ created.role }} account created. Login username:
+        <strong>{{ created.username }}</strong> · School ID: <strong>{{ created.customId }}</strong>
       </p>
     }
     @if (formError()) { <p class="members-error" role="alert">{{ formError() }}</p> }
@@ -24,11 +25,11 @@
         <label>Full name
           <input formControlName="name" autocomplete="name" />
         </label>
-        <label>Contact email
-          <input type="email" formControlName="email" autocomplete="email" />
+        <label>Login username (email)
+          <input type="email" formControlName="email" autocomplete="username" />
         </label>
         <label>Temporary password
-          <input type="password" formControlName="password" autocomplete="new-password" />
+          <input type="password" formControlName="password" autocomplete="new-password" minlength="12" maxlength="72" />
           <small>12–72 characters</small>
         </label>
         <label>Class
@@ -66,7 +67,7 @@
       <p>Only accounts and records assigned to your school are listed here.</p>
     </header>
     <div class="members-table" aria-live="polite">
-      <div class="members-table-head"><span>Custom ID</span><span>Name</span><span>Role</span><span>Class / subject</span></div>
+      <div class="members-table-head"><span>Custom ID</span><span>Login username</span><span>Name</span><span>Role</span><span>Class / subject</span></div>
       @if (loading()) {
         <p class="members-empty">Loading members…</p>
       } @else if (members().length === 0) {
@@ -75,6 +76,7 @@
         @for (member of members(); track member.customId) {
           <div class="members-table-row">
             <code>{{ member.customId }}</code>
+            <span>{{ member.username }}</span>
             <span>{{ member.name }}</span>
             <span>{{ member.role }}</span>
             <span>{{ member.role === 'TEACHER' ? member.subject : member.className }}</span>

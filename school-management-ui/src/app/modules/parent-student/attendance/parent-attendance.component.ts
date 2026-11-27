@@ -38,7 +38,6 @@ export class ParentAttendanceComponent {
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const today = new Date();
 
-    const statuses: DayStatus[] = ['PRESENT', 'ABSENT', 'LATE'];
     const mockData: Record<number, DayStatus> = {
       1: 'PRESENT', 2: 'PRESENT', 3: 'LATE', 4: 'PRESENT', 5: 'HOLIDAY',
       6: 'HOLIDAY', 7: 'ABSENT', 8: 'PRESENT', 9: 'PRESENT', 10: 'PRESENT',

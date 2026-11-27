@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
-import { ApiService, Teacher, TeacherAccount } from '../../core/api.service';
+import { ApiService, CreatedMember, Teacher, TeacherAccount } from '../../core/api.service';
 import { BadgeComponent }      from '../../shared/badge.component';
 import { DataTableComponent }  from '../../shared/data-table.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
@@ -35,8 +35,10 @@ export class TeacherListComponent implements OnInit {
   error     = signal('');
   formError = signal('');
   accounts = signal<TeacherAccount[]>([]);
+  lastCreated = signal<CreatedMember | null>(null);
   accountTeacher = signal<Teacher | null>(null);
   accountDraft = { username: '', password: '' };
+  newPassword = '';
   accountError = signal('');
   accountSaving = signal(false);
   search    = '';
@@ -101,21 +103,58 @@ export class TeacherListComponent implements OnInit {
     });
   }
 
-  openAdd()  { this.draft = { ...BLANK }; this.editing.set(null); this.formError.set(''); this.showModal.set(true); }
+  openAdd()  {
+    this.draft = { ...BLANK };
+    this.newPassword = '';
+    this.lastCreated.set(null);
+    this.editing.set(null);
+    this.formError.set('');
+    this.showModal.set(true);
+  }
   openEdit(t: Teacher) { this.draft = { ...t }; this.editing.set(t); this.formError.set(''); this.showModal.set(true); }
   closeModal() { this.showModal.set(false); }
 
   save() {
-    if (!this.draft.employeeId || !this.draft.name) {
-      this.formError.set('Employee ID and Name are required.');
+    if (!this.draft.name.trim() || (!this.editing() && !this.draft.email?.trim())) {
+      this.formError.set('Name and login username (email) are required.');
+      return;
+    }
+    if (!this.editing() && this.newPassword.length < 12) {
+      this.formError.set('Password must contain at least 12 characters.');
       return;
     }
     this.saving.set(true);
-    const req = this.editing()
-      ? this.api.updateTeacher(this.draft)
-      : this.api.addTeacher(this.draft);
-    req.subscribe({
-      next: () => { this.saving.set(false); this.closeModal(); this.load(); },
+    this.formError.set('');
+    if (this.editing()) {
+      this.api.updateTeacher(this.draft).subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.closeModal();
+          this.load();
+        },
+        error: e => { this.saving.set(false); this.formError.set(e.message); },
+      });
+      return;
+    }
+
+    this.api.createSchoolMember({
+      name: this.draft.name.trim(),
+      email: this.draft.email?.trim() ?? '',
+      password: this.newPassword,
+      role: 'TEACHER',
+      phone: this.draft.phone ?? '',
+      subject: this.draft.subject ?? '',
+      className: this.draft.className ?? '',
+      section: '',
+      parentName: '',
+      parentPhone: '',
+    }).subscribe({
+      next: result => {
+        this.saving.set(false);
+        this.lastCreated.set(result);
+        this.closeModal();
+        this.load();
+      },
       error: e  => { this.saving.set(false); this.formError.set(e.message); },
     });
   }

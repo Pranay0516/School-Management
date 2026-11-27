@@ -19,14 +19,14 @@
         </div>
       </aside>
       <div class="staff-main">
-        <header class="staff-topbar">
+        <header class="staff-topbar workspace-topbar">
           <div class="topbar-left">
             <p class="topbar-meta">Staff Portal · EduFlow</p>
             <h1 class="topbar-title">{{ page() }}</h1>
           </div>
           <div class="staff-avatar">{{ initials() }}</div>
         </header>
-        <section class="staff-content">
+        <section class="staff-content workspace-content">
           @if (page() === 'Home')        { <app-staff-home [teacherName]="teacherName()" /> }
           @if (page() === 'My Classes')  { <app-staff-classes (markAttendance)="goToAttendance($event)" /> }
           @if (page() === 'Attendance')  { <app-staff-attendance [preloadClass]="attendanceClass()" /> }

@@ -3,9 +3,12 @@
 Spring Boot API for the shared-database, shared-schema school platform. School-owned entities
 carry a `school_id` foreign key; Hibernate applies the authenticated school scope to repository
 queries, while entity lifecycle checks reject cross-school loads and writes. The super-admin is
-unscoped and has access only to the school provisioning API.
+unscoped and has access to school provisioning and platform subscription management.
 
 ## First startup
+
+To run MySQL and the API in Docker with the Angular frontend, follow the
+[Docker development stack instructions](../README.md).
 
 Configure a stable 32-byte-or-longer random signing key and one bootstrap super-admin. Do not
 commit these values. The super-admin bootstrap is idempotent and refuses to reuse a username
@@ -30,10 +33,11 @@ validating. Tokens use HS256, include `userId`, `customId`, `role`, and (for sch
 The Angular app stores the token in tab-scoped `sessionStorage`.
 
 For a persistent MySQL database set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and
-`SPRING_DATASOURCE_PASSWORD`. The default development configuration uses the local MySQL
-instance from `docker-compose.yml`, which creates the database if needed. Configure a production
-schema migration process and use `SPRING_JPA_HIBERNATE_DDL_AUTO=validate` in production;
-automatic `update` is retained for the existing development workflow.
+`SPRING_DATASOURCE_PASSWORD`. The Docker Compose setup configures these to connect to its MySQL
+service and creates the database on first initialization. When running the API directly on the
+host, the default development configuration connects to MySQL on `localhost`. Configure a
+production schema migration process and use `SPRING_JPA_HIBERNATE_DDL_AUTO=validate` in
+production; automatic `update` is retained for the existing development workflow.
 The application does not fall back to an in-memory database. If MySQL is unavailable or its
 credentials are rejected, startup fails and Maven reports the datasource connection error.
 
@@ -60,17 +64,28 @@ mvn spring-boot:run
 ## Local MySQL
 
 The machine-specific `src/main/resources/application-local.yml` is intentionally ignored
-by Git because it contains local database credentials. Configure it locally for MySQL,
-then start the API with:
+by Git. Its connection settings use environment variables rather than storing credentials
+in the file. Configure the required environment variables, then start the API with:
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "local"
 mvn spring-boot:run
 ```
 
-The local profile uses `ddl-auto: update` for development. Keep this profile and its
-credentials on the developer machine only; UAT and production use their dedicated profiles
-and externally managed secrets.
+The local profile uses `ddl-auto: update` for development and reads its database and signing
+credentials from environment variables. To use the Docker Compose MySQL from the host, load
+the repository `.env` before starting the API:
+
+```sh
+set -a
+. ./.env
+set +a
+SPRING_PROFILES_ACTIVE=local mvn -f school-management-api/pom.xml spring-boot:run
+```
+
+The local profile connects to the published MySQL port (3307 by default). Do not start a second
+API on port 8080 while the Compose API is running. UAT and production use their dedicated
+profiles and externally managed secrets.
 
 ## Roles and tenant APIs
 
@@ -86,6 +101,16 @@ and externally managed secrets.
 - `POST /api/v1/super-admin/schools` creates a school, its initial ID sequences, profile,
   school menus, and primary admin in one transaction.
 - `GET /api/v1/super-admin/schools` lists registered schools.
+- `GET /api/v1/super-admin/subscription-plans` lists the fixed Basic, Standard, Premium, and
+  Custom catalogue.
+- `GET /api/v1/super-admin/subscriptions` lists current school plan assignments.
+- `PUT /api/v1/super-admin/schools/{schoolId}/subscription` assigns a plan and a manually
+  supplied student-count estimate. Assignments start as `PENDING`.
+- `PATCH /api/v1/super-admin/schools/{schoolId}/subscription/status` changes an assignment
+  between `PENDING`, `ACTIVE`, and `CANCELLED`.
+- `POST /api/v1/super-admin/custom-plan-enquiries` records a Custom-plan consultation request;
+  `GET /api/v1/super-admin/custom-plan-enquiries` lists requests and
+  `PATCH /api/v1/super-admin/custom-plan-enquiries/{id}/status` tracks follow-up.
 - `PUT /api/v1/super-admin/schools/{schoolId}/admin-password` lets the super-admin reset that
   school's primary admin password. The new password must be 8–72 characters.
 - `POST /api/v1/admin/members` creates a `TEACHER` or `STUDENT` record and login account.
@@ -117,6 +142,23 @@ loads where SQL filters alone are insufficient.
 The new installation does not seed sample schools, admins, or dashboard data. Old application
 tables/records are not assigned to a tenant or exposed; they are not automatically deleted. Back
 up legacy data before separately removing it from a persistent database.
+
+## Subscription plans
+
+The super-admin workspace displays the four plans shown in the UI: Basic (₹50), Standard (₹100),
+and Premium (₹150) per student/month, with a 100-student minimum; Custom pricing is quoted.
+Plan assignments store a single current plan per school, the manual student-count estimate, a
+price snapshot, status, and audit timestamps. Updating a plan returns it to `PENDING`; a
+super-admin must explicitly mark it active after external agreement/payment confirmation.
+Custom plan requests are stored with contact and institution details and can be tracked as
+`NEW`, `CONTACTED`, or `CLOSED`.
+
+This is not payment processing or automatic entitlement enforcement. The application does not
+charge schools, renew subscriptions, reconcile payment-provider events, or disable modules based
+on plan. Integrate a payment provider and define renewal, cancellation, refunds, and entitlement
+rules before treating `ACTIVE` as proof of payment. The DDL references include the subscription
+and enquiry tables; production deployments must add them through the managed schema migration
+process before using `ddl-auto: validate`.
 
 ## Leave workflow
 

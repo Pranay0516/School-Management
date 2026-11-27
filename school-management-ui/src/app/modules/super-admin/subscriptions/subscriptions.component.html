@@ -1,43 +1,272 @@
+<section class="subscriptions-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">PLATFORM COMMERCE</p>
+      <h2>Plans & subscriptions</h2>
+      <p>Review plan features, assign plans to schools, and manage custom requests.</p>
+    </div>
+    <div class="billing-note">
+      <span class="note-mark" aria-hidden="true">i</span>
+      <span>Plan assignments are pending until manually confirmed. Payments are not processed here.</span>
+    </div>
+  </header>
 
-    <article class="glass-card panel">
-      <ef-page-header eyebrow="BILLING & SUBSCRIPTIONS" title="Subscriptions" />
+  @if (actionSuccess()) {
+    <p class="feedback success" role="status">{{ actionSuccess() }}</p>
+  }
+  @if (actionError()) {
+    <p class="feedback error" role="alert">{{ actionError() }}</p>
+  }
 
-      <div class="sub-summary">
-        <div class="pill">
-          <span class="pill-label">Active</span>
-          <span class="pill-value">{{ activeCount() }}</span>
-        </div>
-        <div class="pill warn">
-          <span class="pill-label">Expiring Soon</span>
-          <span class="pill-value">{{ expiringSoon() }}</span>
-        </div>
-        <div class="pill danger">
-          <span class="pill-label">Expired</span>
-          <span class="pill-value">{{ expiredCount() }}</span>
-        </div>
-        <div class="pill success">
-          <span class="pill-label">Total Revenue</span>
-          <span class="pill-value">₹{{ totalRevenue() }}L</span>
-        </div>
-      </div>
-
-      <ef-data-table [columns]="cols" style="--dt-cols: 2fr 1fr 1fr 1fr 1fr 1fr 100px">
-        @for (s of subs(); track s.id) {
-          <div class="dt-row">
-            <b>{{ s.school }}</b>
-            <span>{{ s.plan }}</span>
-            <span>₹{{ s.amount.toLocaleString() }}/yr</span>
-            <span>{{ s.startDate }}</span>
-            <span>{{ s.endDate }}</span>
-            <ef-badge [variant]="statusVariant(s.status)">{{ s.status }}</ef-badge>
-            <div class="row-actions">
-              @if (s.status !== 'ACTIVE') {
-                <button class="icon-btn success" (click)="markPaid(s)">Renew</button>
-              }
-            </div>
-          </div>
+  <nav class="tabs" aria-label="Subscription sections">
+    @for (tab of tabs; track tab.id) {
+      <button type="button" [class.active]="activeTab() === tab.id"
+        [attr.aria-current]="activeTab() === tab.id ? 'page' : null"
+        (click)="activeTab.set(tab.id)">
+        {{ tab.label }}
+        @if (tab.id === 'enquiries' && enquiries().length) {
+          <span class="tab-count">{{ enquiries().length }}</span>
         }
-        @empty { <ef-empty icon="💳" message="No subscriptions found." /> }
-      </ef-data-table>
-    </article>
-  
+      </button>
+    }
+  </nav>
+
+  @if (loading()) {
+    <section class="empty-card glass-card" aria-live="polite">Loading plans and subscriptions…</section>
+  } @else if (loadError()) {
+    <section class="empty-card glass-card" role="alert">
+      <p>{{ loadError() }}</p>
+      <button type="button" class="outline-btn" (click)="loadData()">Try again</button>
+    </section>
+  } @else if (activeTab() === 'plans') {
+    <section class="plans-grid" aria-label="Available subscription plans">
+      @for (plan of plans(); track plan.code) {
+        <article class="plan-card glass-card" [class.plan-featured]="plan.code === 'STANDARD'">
+          @if (plan.code === 'STANDARD') {
+            <span class="popular-label">MOST POPULAR</span>
+          }
+          <div class="plan-top">
+            <div class="plan-icon" [class.custom-icon]="plan.code === 'CUSTOM'" aria-hidden="true">
+              {{ plan.code === 'BASIC' ? '◌' : plan.code === 'STANDARD' ? '✿' : plan.code === 'PREMIUM' ? '◇' : '⚙' }}
+            </div>
+            <h3>{{ plan.name }}</h3>
+            <p>{{ plan.description }}</p>
+          </div>
+
+          <div class="plan-price">
+            <strong>{{ priceLabel(plan) }}</strong>
+            @if (plan.monthlyPricePerStudent !== null) {
+              <span>per student / month</span>
+            }
+          </div>
+
+          <button type="button" class="plan-action"
+            [class.contact-action]="plan.code === 'CUSTOM'"
+            (click)="plan.code === 'CUSTOM' ? openCustomForm() : openAssignment(plan)">
+            {{ plan.code === 'CUSTOM' ? 'Request a consultation' : 'Assign to a school' }}
+          </button>
+          <p class="minimum-note">Minimum {{ plan.minimumStudents }} students</p>
+
+          <ul class="feature-list">
+            @for (feature of plan.features; track feature) {
+              <li><span aria-hidden="true">✓</span>{{ feature }}</li>
+            }
+          </ul>
+        </article>
+      }
+    </section>
+
+    <section class="data-card glass-card" aria-labelledby="school-subscriptions-title">
+      <header class="section-heading">
+        <div>
+          <p class="eyebrow">SCHOOL ACCOUNTS</p>
+          <h3 id="school-subscriptions-title">Assigned plans</h3>
+        </div>
+        <span class="record-count">{{ subscriptions().length }} assigned</span>
+      </header>
+
+      @if (subscriptions().length === 0) {
+        <p class="empty-inline">No plans have been assigned yet. Choose a plan above to get started.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">School</th>
+                <th scope="col">Plan</th>
+                <th scope="col">Students</th>
+                <th scope="col">Monthly estimate</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (subscription of subscriptions(); track subscription.id) {
+                <tr>
+                  <th scope="row">
+                    <strong>{{ subscription.schoolName }}</strong>
+                    <small>{{ subscription.schoolCode }}</small>
+                  </th>
+                  <td>{{ planName(subscription.planCode) }}</td>
+                  <td>{{ subscription.studentCount }}</td>
+                  <td>
+                    @if (subscription.estimatedMonthlyTotal !== null) {
+                      {{ subscription.estimatedMonthlyTotal | currency: 'INR' : 'symbol' : '1.0-0' }}
+                    } @else {
+                      <span class="muted">Custom quote</span>
+                    }
+                  </td>
+                  <td><span class="status-pill" [class]="'status-pill status-' + subscription.status.toLowerCase()">
+                    {{ subscription.status | titlecase }}
+                  </span></td>
+                  <td>
+                    <div class="row-actions">
+                      @if (subscription.status !== 'ACTIVE') {
+                        <button type="button" class="text-action"
+                          [disabled]="updatingSchoolId() !== null"
+                          (click)="updateSubscriptionStatus(subscription, 'ACTIVE')">
+                          {{ subscription.status === 'CANCELLED' ? 'Reactivate' : 'Confirm active' }}
+                        </button>
+                      }
+                      @if (subscription.status !== 'CANCELLED') {
+                        <button type="button" class="text-action danger-action"
+                          [disabled]="updatingSchoolId() !== null"
+                          (click)="updateSubscriptionStatus(subscription, 'CANCELLED')">
+                          Cancel
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  } @else {
+    <section class="data-card glass-card enquiries-card" aria-labelledby="custom-enquiries-title">
+      <header class="section-heading">
+        <div>
+          <p class="eyebrow">CUSTOM PLAN</p>
+          <h3 id="custom-enquiries-title">Consultation requests</h3>
+          <p class="muted">Review requests and track follow-up status.</p>
+        </div>
+        <span class="record-count">{{ enquiries().length }} requests</span>
+      </header>
+
+      @if (enquiries().length === 0) {
+        <p class="empty-inline">No custom plan requests yet.</p>
+      } @else {
+        <div class="enquiry-list">
+          @for (enquiry of enquiries(); track enquiry.id) {
+            <article class="enquiry-item">
+              <div class="enquiry-main">
+                <div class="enquiry-title">
+                  <h4>{{ enquiry.institutionName }}</h4>
+                  <span class="status-pill" [class]="'status-pill status-' + enquiry.status.toLowerCase()">
+                    {{ enquiry.status | titlecase }}
+                  </span>
+                </div>
+                <p class="contact-line">{{ enquiry.contactName }} ·
+                  <a [href]="'mailto:' + enquiry.email">{{ enquiry.email }}</a>
+                </p>
+                <p class="enquiry-meta">{{ enquiry.studentCount }} students · {{ enquiry.createdAt | date: 'mediumDate' }}</p>
+                @if (enquiry.requirements) {
+                  <p class="requirements">{{ enquiry.requirements }}</p>
+                }
+              </div>
+              @if (enquiry.status !== 'CLOSED') {
+                <button type="button" class="outline-btn enquiry-action"
+                  [disabled]="updatingEnquiryId() !== null"
+                  (click)="advanceEnquiry(enquiry)">
+                  {{ updatingEnquiryId() === enquiry.id ? 'Saving…' : enquiry.status === 'NEW' ? 'Mark contacted' : 'Close request' }}
+                </button>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</section>
+
+@if (assigningPlan(); as plan) {
+  <div class="dialog-backdrop" (click)="assigningPlan.set(null)">
+    <section class="dialog-card glass-card" role="dialog" aria-modal="true"
+      aria-labelledby="assign-plan-title" (click)="$event.stopPropagation()">
+      <p class="eyebrow">ASSIGN SUBSCRIPTION</p>
+      <h3 id="assign-plan-title">{{ plan.name }} plan</h3>
+      <p class="dialog-copy">Selecting a plan creates a pending assignment. Confirm active only after your manual agreement and payment checks.</p>
+      <form (ngSubmit)="assignPlan()">
+        <label>
+          School
+          <select name="schoolId" [(ngModel)]="selectedSchoolId" required>
+            <option [ngValue]="null" disabled>Select a school</option>
+            @for (school of schools(); track school.schoolId) {
+              <option [ngValue]="school.schoolId">{{ school.schoolName }} ({{ school.schoolCode }})</option>
+            }
+          </select>
+        </label>
+        <label>
+          Student count for pricing
+          <input type="number" name="studentCount" [(ngModel)]="studentCount"
+            [min]="plan.minimumStudents" max="1000000" required>
+          <small>Minimum {{ plan.minimumStudents }} students. This is a manually supplied estimate.</small>
+        </label>
+        @if (actionError()) { <p class="feedback error" role="alert">{{ actionError() }}</p> }
+        <div class="dialog-actions">
+          <button type="button" class="outline-btn" [disabled]="saving()" (click)="assigningPlan.set(null)">Cancel</button>
+          <button type="submit" class="primary-btn"
+            [disabled]="saving() || selectedSchoolId === null || studentCount < plan.minimumStudents">
+            {{ saving() ? 'Saving…' : 'Save as pending' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (showCustomForm()) {
+  <div class="dialog-backdrop" (click)="closeCustomForm()">
+    <section class="dialog-card glass-card" role="dialog" aria-modal="true"
+      aria-labelledby="custom-plan-title" (click)="$event.stopPropagation()">
+      <p class="eyebrow">TAILORED FOR YOUR SCHOOL</p>
+      <h3 id="custom-plan-title">Request a consultation</h3>
+      <p class="dialog-copy">Share a few details and the platform team can follow up about a custom plan.</p>
+      <form (ngSubmit)="submitCustomEnquiry()">
+        <label>
+          Institution name
+          <input name="institutionName" [(ngModel)]="enquiry.institutionName" maxlength="150" required>
+        </label>
+        <div class="form-pair">
+          <label>
+            Contact name
+            <input name="contactName" [(ngModel)]="enquiry.contactName" maxlength="120" required>
+          </label>
+          <label>
+            Work email
+            <input type="email" name="email" [(ngModel)]="enquiry.email" maxlength="191" required>
+          </label>
+        </div>
+        <label>
+          Estimated student count
+          <input type="number" name="enquiryStudentCount" [(ngModel)]="enquiry.studentCount" min="100" max="1000000" required>
+        </label>
+        <label>
+          What would you like to discuss?
+          <textarea name="requirements" [(ngModel)]="enquiry.requirements"
+            maxlength="2000" rows="3" placeholder="Integrations, branches, support needs…"></textarea>
+        </label>
+        @if (actionError()) { <p class="feedback error" role="alert">{{ actionError() }}</p> }
+        <div class="dialog-actions">
+          <button type="button" class="outline-btn" [disabled]="saving()" (click)="closeCustomForm()">Cancel</button>
+          <button type="submit" class="primary-btn"
+            [disabled]="saving() || enquiry.studentCount < 100">
+            {{ saving() ? 'Sending…' : 'Send request' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

@@ -18,4 +18,14 @@
     .form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px; }
     .error-msg { color: #c53d55; font-size: 13px; margin-top: 8px; }
     @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
-  
+
+.account-help {
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.account-help strong {
+  color: var(--text);
+}

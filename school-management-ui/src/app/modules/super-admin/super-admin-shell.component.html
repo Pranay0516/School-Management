@@ -15,6 +15,7 @@
             <button
               class="sa-nav-item"
               [class.active]="page() === item.title"
+              [attr.aria-current]="page() === item.title ? 'page' : null"
               (click)="page.set(item.title)">
               <i class="nav-icon">{{ item.icon }}</i>
               <span>{{ item.title }}</span>
@@ -29,7 +30,7 @@
 
       <!-- Main -->
       <div class="sa-main">
-        <header class="sa-topbar">
+        <header class="sa-topbar workspace-topbar">
           <div>
             <p class="topbar-meta">EduFlow Platform</p>
             <h1 class="topbar-title">{{ page() }}</h1>
@@ -39,8 +40,24 @@
           </div>
         </header>
 
-        <section class="sa-content">
-          <app-schools />
+        <nav class="sa-mobile-nav" aria-label="Platform navigation">
+          @for (item of nav; track item.title) {
+            <button type="button" class="sa-nav-item"
+              [class.active]="page() === item.title"
+              [attr.aria-current]="page() === item.title ? 'page' : null"
+              (click)="page.set(item.title)">
+              <i class="nav-icon">{{ item.icon }}</i>
+              <span>{{ item.title }}</span>
+            </button>
+          }
+        </nav>
+
+        <section class="sa-content workspace-content">
+          @if (page() === 'Schools') {
+            <app-schools />
+          } @else {
+            <app-subscriptions />
+          }
         </section>
       </div>
     </div>

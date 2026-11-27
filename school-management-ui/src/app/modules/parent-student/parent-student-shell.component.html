@@ -19,14 +19,14 @@
         </div>
       </aside>
       <div class="ps-main">
-        <header class="ps-topbar">
+        <header class="ps-topbar workspace-topbar">
           <div class="topbar-left">
             <p class="topbar-meta">Parent &amp; Student Portal</p>
             <h1 class="topbar-title">{{ page() }}</h1>
           </div>
           <div class="ps-avatar">{{ initials() }}</div>
         </header>
-        <section class="ps-content">
+        <section class="ps-content workspace-content">
           @if (page() === 'Home')       { <app-parent-home [studentName]="studentName()" [studentClass]="studentClass()" /> }
           @if (page() === 'Attendance') { <app-parent-attendance /> }
           @if (page() === 'Timetable')  { <app-parent-timetable /> }

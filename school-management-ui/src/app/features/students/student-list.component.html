@@ -17,6 +17,7 @@
             <div>
               <b>{{ s.name }}</b>
               <small>{{ s.admissionNo }}</small>
+              @if (s.email) { <small>Login: {{ s.email }}</small> }
             </div>
             <span>{{ s.className }}{{ s.section ? '-' + s.section : '' }}</span>
             <span>{{ s.parentName || '–' }}</span>
@@ -36,6 +37,12 @@
       @if (error()) {
         <p class="error-msg">{{ error() }}</p>
       }
+      @if (lastCreated(); as created) {
+        <p class="account-help" role="status">
+          Student created. Login with <strong>{{ created.username }}</strong> and the password you set.
+          Admission No: <strong>{{ created.customId }}</strong>.
+        </p>
+      }
     </article>
 
     @if (showModal()) {
@@ -45,15 +52,17 @@
         (close)="closeModal()">
         <form class="modal-form" (ngSubmit)="save()">
           <div class="form-grid">
-            <ef-form-field label="Admission No">
-              <input [(ngModel)]="draft.admissionNo" name="admissionNo"
-                     [disabled]="!!editing()" required />
-            </ef-form-field>
+            @if (editing()) {
+              <ef-form-field label="Admission No">
+                <input [(ngModel)]="draft.admissionNo" name="admissionNo" disabled />
+              </ef-form-field>
+            }
             <ef-form-field label="Full Name">
               <input [(ngModel)]="draft.name" name="name" required />
             </ef-form-field>
             <ef-form-field label="Class">
-              <input [(ngModel)]="draft.className" name="className" placeholder="e.g. X" />
+              <input [(ngModel)]="draft.className" name="className" placeholder="e.g. X"
+                     [required]="!editing()" />
             </ef-form-field>
             <ef-form-field label="Section">
               <input [(ngModel)]="draft.section" name="section" placeholder="e.g. A" />
@@ -64,13 +73,31 @@
             <ef-form-field label="Parent Phone">
               <input [(ngModel)]="draft.parentPhone" name="parentPhone" />
             </ef-form-field>
-            <ef-form-field label="Status">
-              <select [(ngModel)]="draft.status" name="status">
-                <option value="ACTIVE">Active</option>
-                <option value="INACTIVE">Inactive</option>
-                <option value="TRANSFERRED">Transferred</option>
-              </select>
+            <ef-form-field label="Login username (email)">
+              <input [(ngModel)]="draft.email" name="email" type="email" autocomplete="username"
+                     [required]="!editing()" />
             </ef-form-field>
+            @if (!editing()) {
+              <ef-form-field label="Temporary password">
+                <input
+                  [(ngModel)]="newPassword"
+                  name="newPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  minlength="12"
+                  maxlength="72"
+                  required />
+              </ef-form-field>
+              <p class="account-help">The admission number is generated automatically. Use at least 12 characters for the password.</p>
+            } @else {
+              <ef-form-field label="Status">
+                <select [(ngModel)]="draft.status" name="status">
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Inactive</option>
+                  <option value="TRANSFERRED">Transferred</option>
+                </select>
+              </ef-form-field>
+            }
           </div>
           @if (formError()) { <p class="error-msg">{{ formError() }}</p> }
           <div class="form-actions">

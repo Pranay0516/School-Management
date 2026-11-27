@@ -1,5 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { ApiService, Teacher } from '../../core/api.service';
+import { Component } from '@angular/core';
 import { StatCardComponent }   from '../../shared/stat-card.component';
 
 @Component({

@@ -1,1 +1,55 @@
-<article class="glass-card panel"><div class="panel-title"><div><p class="eyebrow">ADMIN ONLY</p><h2>Dynamic menu access</h2></div><div class="add-menu"><input [(ngModel)]="newMenu" placeholder="New menu name"><button class="primary-btn" (click)="add()">+ Add menu</button></div></div><p class="muted">Assign access to every menu for each role.</p><div class="menu-table"><div class="row heading"><span>Menu</span><span>Admin</span><span>Teacher</span><span>Student</span><span>Parent</span></div>@for(menu of menus();track menu.title){<div class="row"><b>{{menu.title}}</b>@for(role of roles;track role){<label class="check"><input type="checkbox" [checked]="menu.access.includes(role)" (change)="toggle(menu,role)"></label>}</div>}</div></article>
+<section class="menu-management">
+  <article class="glass-card panel">
+    <ef-page-header eyebrow="SCHOOL SETTINGS" title="Menu access" />
+    <section class="permissions-section" aria-labelledby="permissions-title">
+      <header class="permissions-header">
+        <div>
+          <p class="eyebrow">ACCESS CONTROL</p>
+          <h3 id="permissions-title">Role permissions</h3>
+          <p class="muted">Select the roles that should have access to each menu.</p>
+        </div>
+        <span class="menu-count">{{ menus().length }} {{ menus().length === 1 ? 'menu' : 'menus' }}</span>
+      </header>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" class="menu-column">Menu</th>
+              @for (role of roles; track role) {
+                <th scope="col">{{ role | titlecase }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (menu of menus(); track menu.title) {
+              <tr>
+                <th scope="row">
+                  <span class="menu-name">{{ menu.title }}</span>
+                  <span class="access-summary">{{ menu.access.length }} of {{ roles.length }} roles</span>
+                </th>
+                @for (role of roles; track role) {
+                  <td>
+                    <label class="permission-control">
+                      <input
+                        type="checkbox"
+                        [checked]="menu.access.includes(role)"
+                        (change)="toggle(menu, role)">
+                      <span class="permission-check" aria-hidden="true"></span>
+                      <span class="sr-only">Allow {{ role | titlecase }} access to {{ menu.title }}</span>
+                    </label>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="permissions-note">
+        <span class="note-icon" aria-hidden="true">i</span>
+        <p>Changes apply to everyone with the selected role.</p>
+      </footer>
+    </section>
+  </article>
+</section>

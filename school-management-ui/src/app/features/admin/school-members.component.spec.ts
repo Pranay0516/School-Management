@@ -35,6 +35,7 @@ describe('SchoolMembersComponent', () => {
     expect(request.request.body.role).toBe('TEACHER');
     request.flush({
       customId: 'NS01-TCH-1001',
+      username: 'jamie@example.com',
       role: 'TEACHER',
       name: 'Jamie Teacher',
       email: 'jamie@example.com',

@@ -30,4 +30,14 @@
       margin: 8px 0 0;
     }
     @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
-  
+
+.account-help {
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.account-help strong {
+  color: var(--text);
+}

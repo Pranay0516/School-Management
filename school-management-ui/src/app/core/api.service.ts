@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams, HttpErrorResponse } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
+import { forkJoin, Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { API_BASE_URL } from './api-base';
 
@@ -12,6 +12,7 @@ export interface Student {
   name: string;
   className: string;
   section?: string;
+  email?: string;
   parentName?: string;
   parentPhone?: string;
   status?: string;
@@ -109,6 +110,54 @@ export interface CreatedSchool extends Omit<SchoolSummary, 'adminCustomId'> {
   adminEmail: string;
 }
 
+export type SubscriptionPlanCode = 'BASIC' | 'STANDARD' | 'PREMIUM' | 'CUSTOM';
+export type SubscriptionStatus = 'PENDING' | 'ACTIVE' | 'CANCELLED';
+export type CustomEnquiryStatus = 'NEW' | 'CONTACTED' | 'CLOSED';
+
+export interface SubscriptionPlan {
+  code: SubscriptionPlanCode;
+  name: string;
+  description: string;
+  monthlyPricePerStudent: number | null;
+  currency: string;
+  minimumStudents: number;
+  features: string[];
+}
+
+export interface SchoolSubscription {
+  id: number;
+  schoolId: number;
+  schoolName: string;
+  schoolCode: string;
+  planCode: SubscriptionPlanCode;
+  studentCount: number;
+  monthlyPricePerStudent: number | null;
+  estimatedMonthlyTotal: number | null;
+  currency: string;
+  status: SubscriptionStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomPlanEnquiry {
+  id: number;
+  contactName: string;
+  email: string;
+  institutionName: string;
+  studentCount: number;
+  requirements: string | null;
+  status: CustomEnquiryStatus;
+  createdAt: string;
+}
+
+export interface CreateCustomPlanEnquiry {
+  contactName: string;
+  email: string;
+  institutionName: string;
+  studentCount: number;
+  requirements: string;
+}
+
 export interface CreateMemberRequest {
   name: string;
   email: string;
@@ -124,12 +173,14 @@ export interface CreateMemberRequest {
 
 export interface CreatedMember {
   customId: string;
+  username: string;
   role: 'ADMIN' | 'TEACHER' | 'STUDENT';
   name: string;
   email: string;
 }
 
-export interface SchoolMember extends CreatedMember {
+export interface SchoolMember extends Omit<CreatedMember, 'username'> {
+  username: string | null;
   subject: string | null;
   className: string | null;
 }
@@ -425,6 +476,81 @@ export class ApiService {
 
   schools(): Observable<SchoolSummary[]> {
     return this.handle(this.http.get<SchoolSummary[]>(`${this.base}/v1/super-admin/schools`));
+  }
+
+  subscriptionPlans(): Observable<SubscriptionPlan[]> {
+    return this.handle(
+      this.http.get<SubscriptionPlan[]>(`${this.base}/v1/super-admin/subscription-plans`),
+    );
+  }
+
+  schoolSubscriptions(): Observable<SchoolSubscription[]> {
+    return this.handle(
+      this.http.get<SchoolSubscription[]>(`${this.base}/v1/super-admin/subscriptions`),
+    );
+  }
+
+  assignSchoolSubscription(
+    schoolId: number,
+    planCode: SubscriptionPlanCode,
+    studentCount: number,
+  ): Observable<SchoolSubscription> {
+    return this.handle(
+      this.http.put<SchoolSubscription>(`${this.base}/v1/super-admin/schools/${schoolId}/subscription`, {
+        planCode,
+        studentCount,
+      }),
+    );
+  }
+
+  updateSchoolSubscriptionStatus(
+    schoolId: number,
+    status: SubscriptionStatus,
+  ): Observable<SchoolSubscription> {
+    return this.handle(
+      this.http.patch<SchoolSubscription>(
+        `${this.base}/v1/super-admin/schools/${schoolId}/subscription/status`,
+        { status },
+      ),
+    );
+  }
+
+  customPlanEnquiries(): Observable<CustomPlanEnquiry[]> {
+    return this.handle(
+      this.http.get<CustomPlanEnquiry[]>(`${this.base}/v1/super-admin/custom-plan-enquiries`),
+    );
+  }
+
+  loadSubscriptionWorkspace() {
+    return forkJoin({
+      plans: this.subscriptionPlans(),
+      schools: this.schools(),
+      subscriptions: this.schoolSubscriptions(),
+      enquiries: this.customPlanEnquiries(),
+    });
+  }
+
+  createCustomPlanEnquiry(
+    request: CreateCustomPlanEnquiry,
+  ): Observable<CustomPlanEnquiry> {
+    return this.handle(
+      this.http.post<CustomPlanEnquiry>(
+        `${this.base}/v1/super-admin/custom-plan-enquiries`,
+        request,
+      ),
+    );
+  }
+
+  updateCustomPlanEnquiryStatus(
+    enquiryId: number,
+    status: CustomEnquiryStatus,
+  ): Observable<CustomPlanEnquiry> {
+    return this.handle(
+      this.http.patch<CustomPlanEnquiry>(
+        `${this.base}/v1/super-admin/custom-plan-enquiries/${enquiryId}/status`,
+        { status },
+      ),
+    );
   }
 
   updateSchoolStatus(schoolId: number, active: boolean): Observable<SchoolSummary> {

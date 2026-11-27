@@ -53,6 +53,16 @@ This keeps deployment hostnames out of the client bundle. If the API is hosted o
 different origin, update that environment file's `apiBaseUrl` and configure the API's
 allowed CORS origins accordingly.
 
+## Docker
+
+To run the UI with the API and MySQL in Docker, follow the repository's
+[Docker development stack instructions](../README.md). The container serves the production
+Angular build through Nginx and proxies `/api` requests to the API service.
+
+Super-admins can review plan features, assign pending plans to registered schools, manually
+confirm or cancel assignments, and track Custom-plan consultation requests in **Subscriptions**.
+This management screen does not initiate payments or enforce plan-based feature access.
+
 ## Running unit tests
 
 To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:

@@ -66,11 +66,12 @@ public class UserAccountService {
     private UserAccount createAccount(
             String username, String rawPassword, UserAccount.Role role, Teacher teacher) {
         String normalizedUsername = normalizeUsername(username);
-        if (accounts.existsByUsernameIgnoreCase(normalizedUsername)) {
+        if (accounts.existsByUsernameIgnoreCase(normalizedUsername)
+                || accounts.existsByEmailIgnoreCase(normalizedUsername)) {
             throw new IllegalArgumentException("That username is already in use.");
         }
         return accounts.save(new UserAccount(
-                teacher.getEmployeeId(),
+                normalizedUsername,
                 teacher.getEmployeeId(),
                 normalizedUsername,
                 passwordEncoder.encode(validatePassword(rawPassword)),

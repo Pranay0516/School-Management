@@ -11,7 +11,7 @@
 .members-submit:disabled { opacity: .6; cursor: wait; }
 .created-member { padding: 11px 13px; border-radius: 8px; color: #17633c; background: #e9f8ef; font-size: 13px; }
 .members-error { color: #b4233d; font-size: 13px; }
-.members-table-head, .members-table-row { display: grid; grid-template-columns: 1.1fr 1fr .8fr 1fr; gap: 10px; align-items: center; padding: 11px 8px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.members-table-head, .members-table-row { display: grid; grid-template-columns: 1.1fr 1.3fr 1fr .8fr 1fr; gap: 10px; align-items: center; padding: 11px 8px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .members-table-head { color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; }
 .members-table-row code { color: var(--primary); font-weight: 700; }
 .members-empty { padding: 24px 8px; color: var(--muted); font-size: 13px; }

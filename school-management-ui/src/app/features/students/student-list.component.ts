@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ApiService, Student } from '../../core/api.service';
+import { ApiService, CreatedMember, Student } from '../../core/api.service';
 import { BadgeComponent }      from '../../shared/badge.component';
 import { DataTableComponent }  from '../../shared/data-table.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
@@ -36,6 +36,8 @@ export class StudentListComponent implements OnInit {
   saving    = signal(false);
   error     = signal('');
   formError = signal('');
+  lastCreated = signal<CreatedMember | null>(null);
+  newPassword = '';
   search    = '';
   draft: Student = { ...BLANK };
 
@@ -51,6 +53,8 @@ export class StudentListComponent implements OnInit {
 
   openAdd() {
     this.draft = { ...BLANK };
+    this.newPassword = '';
+    this.lastCreated.set(null);
     this.editing.set(null);
     this.formError.set('');
     this.showModal.set(true);
@@ -66,18 +70,47 @@ export class StudentListComponent implements OnInit {
   closeModal() { this.showModal.set(false); }
 
   save() {
-    if (!this.draft.admissionNo || !this.draft.name) {
-      this.formError.set('Admission No and Name are required.');
+    if (!this.draft.name.trim()
+        || (!this.editing() && (!this.draft.email?.trim() || !this.draft.className.trim()))) {
+      this.formError.set('Name, class, and login username (email) are required.');
+      return;
+    }
+    if (!this.editing() && this.newPassword.length < 12) {
+      this.formError.set('Password must contain at least 12 characters.');
       return;
     }
     this.saving.set(true);
     this.formError.set('');
-    const req = this.editing()
-      ? this.api.updateStudent(this.draft)
-      : this.api.addStudent(this.draft);
+    if (this.editing()) {
+      this.api.updateStudent(this.draft).subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.closeModal();
+          this.load();
+        },
+        error: e => { this.saving.set(false); this.formError.set(e.message); },
+      });
+      return;
+    }
 
-    req.subscribe({
-      next: () => { this.saving.set(false); this.closeModal(); this.load(); },
+    this.api.createSchoolMember({
+      name: this.draft.name.trim(),
+      email: this.draft.email?.trim() ?? '',
+      password: this.newPassword,
+      role: 'STUDENT',
+      phone: '',
+      subject: '',
+      className: this.draft.className.trim(),
+      section: this.draft.section ?? '',
+      parentName: this.draft.parentName ?? '',
+      parentPhone: this.draft.parentPhone ?? '',
+    }).subscribe({
+      next: result => {
+        this.saving.set(false);
+        this.lastCreated.set(result);
+        this.closeModal();
+        this.load();
+      },
       error: e  => { this.saving.set(false); this.formError.set(e.message); },
     });
   }

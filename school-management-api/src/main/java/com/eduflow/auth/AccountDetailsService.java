@@ -16,9 +16,20 @@ public class AccountDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        return accounts.findByUsernameIgnoreCase(username)
+        var account = accounts.findByUsernameIgnoreCase(username)
                 .or(() -> accounts.findByCustomIdIgnoreCase(username))
-                .map(AccountPrincipal::new)
-                .orElseThrow(() -> new UsernameNotFoundException("Invalid username or password"));
+                .orElse(null);
+        if (account != null) {
+            return new AccountPrincipal(account);
+        }
+
+        var emailMatches = accounts.findAllByEmailIgnoreCase(username);
+        if (emailMatches.size() == 1) {
+            return new AccountPrincipal(emailMatches.getFirst());
+        }
+        if (emailMatches.size() > 1) {
+            throw new UsernameNotFoundException("Login email is assigned to multiple accounts.");
+        }
+        throw new UsernameNotFoundException("Invalid username or password");
     }
 }

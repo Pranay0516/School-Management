@@ -1,48 +1,199 @@
-import { Component, signal } from '@angular/core';
-import { BadgeComponent, BadgeVariant } from '../../../shared/badge.component';
-import { DataTableComponent }  from '../../../shared/data-table.component';
-import { EmptyStateComponent } from '../../../shared/empty-state.component';
-import { PageHeaderComponent } from '../../../shared/page-header.component';
+import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import {
+  ApiService,
+  CustomEnquiryStatus,
+  CustomPlanEnquiry,
+  SchoolSummary,
+  SchoolSubscription,
+  SubscriptionPlan,
+  SubscriptionPlanCode,
+  SubscriptionStatus,
+} from '../../../core/api.service';
 
-interface Subscription {
-  id: number;
-  school: string;
-  plan: string;
-  amount: number;
-  startDate: string;
-  endDate: string;
-  status: 'ACTIVE' | 'EXPIRED' | 'PENDING';
-}
+type SubscriptionTab = 'plans' | 'enquiries';
 
 @Component({
   selector: 'app-subscriptions',
   standalone: true,
-  imports: [BadgeComponent, DataTableComponent, EmptyStateComponent, PageHeaderComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, TitleCasePipe],
   templateUrl: './subscriptions.component.html',
   styleUrl: './subscriptions.component.scss',
 })
-export class SubscriptionsComponent {
-  cols = ['School', 'Plan', 'Amount', 'Start', 'End', 'Status', ''];
+export class SubscriptionsComponent implements OnInit {
+  private readonly api = inject(ApiService);
 
-  subs = signal<Subscription[]>([
-    { id: 1, school: 'Sunrise Academy', plan: 'Premium', amount: 120000, startDate: '2024-04-01', endDate: '2025-03-31', status: 'ACTIVE' },
-    { id: 2, school: 'Delhi Grammar School', plan: 'Standard', amount: 72000, startDate: '2024-04-01', endDate: '2025-03-31', status: 'ACTIVE' },
-    { id: 3, school: 'MV Public School', plan: 'Basic', amount: 36000, startDate: '2025-01-01', endDate: '2025-06-30', status: 'PENDING' },
-    { id: 4, school: 'Lotus Valley International', plan: 'Premium', amount: 120000, startDate: '2024-04-01', endDate: '2025-03-31', status: 'ACTIVE' },
-    { id: 5, school: 'St. Joseph High School', plan: 'Standard', amount: 72000, startDate: '2023-04-01', endDate: '2024-03-31', status: 'EXPIRED' },
-  ]);
+  readonly tabs: { id: SubscriptionTab; label: string }[] = [
+    { id: 'plans', label: 'Plans & schools' },
+    { id: 'enquiries', label: 'Custom enquiries' },
+  ];
+  readonly plans = signal<SubscriptionPlan[]>([]);
+  readonly schools = signal<SchoolSummary[]>([]);
+  readonly subscriptions = signal<SchoolSubscription[]>([]);
+  readonly enquiries = signal<CustomPlanEnquiry[]>([]);
+  readonly activeTab = signal<SubscriptionTab>('plans');
+  readonly loading = signal(true);
+  readonly saving = signal(false);
+  readonly loadError = signal('');
+  readonly actionError = signal('');
+  readonly actionSuccess = signal('');
+  readonly assigningPlan = signal<SubscriptionPlan | null>(null);
+  readonly showCustomForm = signal(false);
+  readonly updatingSchoolId = signal<number | null>(null);
+  readonly updatingEnquiryId = signal<number | null>(null);
 
-  activeCount  = () => this.subs().filter(s => s.status === 'ACTIVE').length;
-  expiringSoon = () => 4;
-  expiredCount = () => this.subs().filter(s => s.status === 'EXPIRED').length;
-  totalRevenue = () => '4.2';
+  selectedSchoolId: number | null = null;
+  studentCount = 100;
+  enquiry = {
+    contactName: '',
+    email: '',
+    institutionName: '',
+    studentCount: 100,
+    requirements: '',
+  };
 
-  markPaid(s: Subscription) {
-    this.subs.update(list => list.map(x => x.id === s.id ? { ...x, status: 'ACTIVE' } : x));
+  ngOnInit(): void {
+    this.loadData();
   }
 
-  statusVariant(s: string): BadgeVariant {
-    const m: Record<string, BadgeVariant> = { ACTIVE: 'success', EXPIRED: 'danger', PENDING: 'warning' };
-    return m[s] ?? 'neutral';
+  loadData(): void {
+    this.loading.set(true);
+    this.loadError.set('');
+    this.api.loadSubscriptionWorkspace().subscribe({
+      next: (data) => {
+        this.plans.set(data.plans);
+        this.schools.set(data.schools);
+        this.subscriptions.set(data.subscriptions);
+        this.enquiries.set(data.enquiries);
+        this.loading.set(false);
+      },
+      error: (error: Error) => {
+        this.loadError.set(error.message);
+        this.loading.set(false);
+      },
+    });
+  }
+
+  openAssignment(plan: SubscriptionPlan): void {
+    this.assigningPlan.set(plan);
+    this.selectedSchoolId = null;
+    this.studentCount = plan.minimumStudents;
+    this.actionError.set('');
+  }
+
+  assignPlan(): void {
+    const plan = this.assigningPlan();
+    if (!plan || this.selectedSchoolId === null || this.studentCount < plan.minimumStudents || this.saving()) {
+      return;
+    }
+
+    this.saving.set(true);
+    this.actionError.set('');
+    this.api.assignSchoolSubscription(
+      this.selectedSchoolId,
+      plan.code,
+      this.studentCount,
+    ).subscribe({
+      next: (subscription) => {
+        this.subscriptions.update((current) => [
+          subscription,
+          ...current.filter((item) => item.schoolId !== subscription.schoolId),
+        ]);
+        this.assigningPlan.set(null);
+        this.saving.set(false);
+        this.actionSuccess.set(`${plan.name} plan saved as pending for ${subscription.schoolName}.`);
+      },
+      error: (error: Error) => {
+        this.actionError.set(error.message);
+        this.saving.set(false);
+      },
+    });
+  }
+
+  updateSubscriptionStatus(
+    subscription: SchoolSubscription,
+    status: SubscriptionStatus,
+  ): void {
+    if (this.updatingSchoolId() !== null) return;
+    this.updatingSchoolId.set(subscription.schoolId);
+    this.actionError.set('');
+    this.actionSuccess.set('');
+    this.api.updateSchoolSubscriptionStatus(subscription.schoolId, status).subscribe({
+      next: (updated) => {
+        this.subscriptions.update((current) =>
+          current.map((item) => item.schoolId === updated.schoolId ? updated : item),
+        );
+        this.updatingSchoolId.set(null);
+        this.actionSuccess.set(`${updated.schoolName} subscription is now ${updated.status.toLowerCase()}.`);
+      },
+      error: (error: Error) => {
+        this.actionError.set(error.message);
+        this.updatingSchoolId.set(null);
+      },
+    });
+  }
+
+  openCustomForm(): void {
+    this.enquiry = {
+      contactName: '',
+      email: '',
+      institutionName: '',
+      studentCount: 100,
+      requirements: '',
+    };
+    this.actionError.set('');
+    this.showCustomForm.set(true);
+  }
+
+  submitCustomEnquiry(): void {
+    if (this.saving() || this.enquiry.studentCount < 100) return;
+    this.saving.set(true);
+    this.actionError.set('');
+    this.api.createCustomPlanEnquiry(this.enquiry).subscribe({
+      next: (created) => {
+        this.enquiries.update((current) => [created, ...current]);
+        this.showCustomForm.set(false);
+        this.activeTab.set('enquiries');
+        this.saving.set(false);
+        this.actionSuccess.set('Custom plan enquiry received.');
+      },
+      error: (error: Error) => {
+        this.actionError.set(error.message);
+        this.saving.set(false);
+      },
+    });
+  }
+
+  advanceEnquiry(enquiry: CustomPlanEnquiry): void {
+    const status: CustomEnquiryStatus = enquiry.status === 'NEW' ? 'CONTACTED' : 'CLOSED';
+    this.updatingEnquiryId.set(enquiry.id);
+    this.actionError.set('');
+    this.api.updateCustomPlanEnquiryStatus(enquiry.id, status).subscribe({
+      next: (updated) => {
+        this.enquiries.update((current) =>
+          current.map((item) => item.id === updated.id ? updated : item),
+        );
+        this.updatingEnquiryId.set(null);
+      },
+      error: (error: Error) => {
+        this.actionError.set(error.message);
+        this.updatingEnquiryId.set(null);
+      },
+    });
+  }
+
+  closeCustomForm(): void {
+    if (!this.saving()) this.showCustomForm.set(false);
+  }
+
+  priceLabel(plan: SubscriptionPlan): string {
+    return plan.monthlyPricePerStudent === null
+      ? 'Contact us'
+      : `₹${plan.monthlyPricePerStudent}`;
+  }
+
+  planName(code: SubscriptionPlanCode): string {
+    return this.plans().find((plan) => plan.code === code)?.name ?? code;
   }
 }

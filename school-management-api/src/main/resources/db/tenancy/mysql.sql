@@ -50,3 +50,45 @@ CREATE TABLE users (
 );
 
 CREATE INDEX idx_user_school_role ON users (school_id, role);
+
+CREATE TABLE school_subscriptions (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    school_id BIGINT NOT NULL,
+    plan_code VARCHAR(16) NOT NULL,
+    student_count INT NOT NULL,
+    monthly_price_per_student DECIMAL(10, 2),
+    status VARCHAR(16) NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL,
+    updated_at TIMESTAMP(6) NOT NULL,
+    CONSTRAINT pk_school_subscriptions PRIMARY KEY (id),
+    CONSTRAINT uk_school_subscription_school UNIQUE (school_id),
+    CONSTRAINT ck_school_subscription_plan
+        CHECK (plan_code IN ('BASIC', 'STANDARD', 'PREMIUM', 'CUSTOM')),
+    CONSTRAINT ck_school_subscription_students CHECK (student_count BETWEEN 100 AND 1000000),
+    CONSTRAINT ck_school_subscription_status
+        CHECK (status IN ('PENDING', 'ACTIVE', 'CANCELLED')),
+    CONSTRAINT ck_school_subscription_price CHECK (
+        (plan_code = 'CUSTOM' AND monthly_price_per_student IS NULL)
+        OR (plan_code <> 'CUSTOM' AND monthly_price_per_student > 0)
+    ),
+    CONSTRAINT fk_school_subscription_school FOREIGN KEY (school_id) REFERENCES schools (id)
+);
+
+CREATE TABLE custom_plan_enquiries (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    contact_name VARCHAR(120) NOT NULL,
+    email VARCHAR(191) NOT NULL,
+    institution_name VARCHAR(150) NOT NULL,
+    student_count INT NOT NULL,
+    requirements VARCHAR(2000),
+    status VARCHAR(16) NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL,
+    updated_at TIMESTAMP(6) NOT NULL,
+    CONSTRAINT pk_custom_plan_enquiries PRIMARY KEY (id),
+    CONSTRAINT ck_custom_plan_enquiry_students CHECK (student_count BETWEEN 100 AND 1000000),
+    CONSTRAINT ck_custom_plan_enquiry_status
+        CHECK (status IN ('NEW', 'CONTACTED', 'CLOSED'))
+);
+
+CREATE INDEX idx_custom_plan_enquiry_status_created
+    ON custom_plan_enquiries (status, created_at);

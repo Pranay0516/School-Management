@@ -38,6 +38,12 @@
         @empty { <ef-empty icon="👩‍🏫" message="No teachers yet. Add one to get started." /> }
       </ef-data-table>
 
+      @if (lastCreated(); as created) {
+        <p class="account-help" role="status">
+          Teacher created. Login with <strong>{{ created.username }}</strong> and the password you set.
+          Employee ID: <strong>{{ created.customId }}</strong>.
+        </p>
+      }
       @if (error()) { <p class="error-msg">{{ error() }}</p> }
     </article>
 
@@ -48,9 +54,11 @@
         (close)="closeModal()">
         <form (ngSubmit)="save()">
           <div class="form-grid">
-            <ef-form-field label="Employee ID">
-              <input [(ngModel)]="draft.employeeId" name="employeeId" [disabled]="!!editing()" required />
-            </ef-form-field>
+            @if (editing()) {
+              <ef-form-field label="Employee ID">
+                <input [(ngModel)]="draft.employeeId" name="employeeId" disabled />
+              </ef-form-field>
+            }
             <ef-form-field label="Full Name">
               <input [(ngModel)]="draft.name" name="name" required />
             </ef-form-field>
@@ -63,15 +71,30 @@
             <ef-form-field label="Phone">
               <input [(ngModel)]="draft.phone" name="phone" />
             </ef-form-field>
-            <ef-form-field label="Email">
-              <input [(ngModel)]="draft.email" name="email" type="email" />
+            <ef-form-field label="Login username (email)">
+              <input [(ngModel)]="draft.email" name="email" type="email" autocomplete="username"
+                     [required]="!editing()" />
             </ef-form-field>
-            <ef-form-field label="Status">
-              <select [(ngModel)]="draft.status" name="status">
-                <option value="ACTIVE">Active</option>
-                <option value="INACTIVE">Inactive</option>
-              </select>
-            </ef-form-field>
+            @if (!editing()) {
+              <ef-form-field label="Temporary password">
+                <input
+                  [(ngModel)]="newPassword"
+                  name="newPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  minlength="12"
+                  maxlength="72"
+                  required />
+              </ef-form-field>
+              <p class="account-help">The employee ID is generated automatically. Use at least 12 characters for the password.</p>
+            } @else {
+              <ef-form-field label="Status">
+                <select [(ngModel)]="draft.status" name="status">
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Inactive</option>
+                </select>
+              </ef-form-field>
+            }
           </div>
           @if (formError()) { <p class="error-msg">{{ formError() }}</p> }
           <div class="form-actions">

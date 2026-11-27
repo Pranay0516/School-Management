@@ -14,5 +14,7 @@ describe('StaffShellComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.workspace-topbar')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.workspace-content')).toBeTruthy();
   });
 });

@@ -11,7 +11,6 @@ import java.util.Optional;
 
 public interface TeacherRepository extends JpaRepository<Teacher, Long> {
     List<Teacher> findByNameContainingIgnoreCaseOrSubjectContainingIgnoreCase(String name, String subject);
-    boolean existsByEmployeeId(String employeeId);
     long countByStatus(String status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

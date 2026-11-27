@@ -122,7 +122,7 @@
 @else {
   @if (activeModule() === 'selector') {
     <div [class]="theme()">
-      <header class="selector-topbar">
+      <header class="selector-topbar workspace-topbar">
         <div class="brand">
           <span class="brand-icon">◆</span>
           <div>EDU<span>FLOW</span></div>
@@ -208,7 +208,7 @@
         </div>
       </aside>
       <div class="main-wrap">
-        <header class="topbar">
+        <header class="topbar workspace-topbar">
           <div class="topbar-left">
             <p class="topbar-meta">Academic Year {{ academicYear() }}</p>
             <h1 class="topbar-title">{{ page() }}</h1>
@@ -268,7 +268,7 @@
             </div>
           </div>
         </header>
-        <section class="content" (click)="profileOpen.set(false); notificationsOpen.set(false)">
+        <section class="content workspace-content" (click)="profileOpen.set(false); notificationsOpen.set(false)">
           @if (page() === 'Dashboard' && role() === 'ADMIN')   { <app-admin-dashboard (openLeaveApprovals)="openLeaveApprovals()" /> }
           @if (page() === 'Dashboard' && role() === 'TEACHER') { <app-teacher-dashboard /> }
           @if (page() === 'Dashboard' && (role() === 'STUDENT' || role() === 'PARENT')) { <app-student-dashboard /> }

@@ -126,6 +126,9 @@ public class SchoolOnboardingService {
         School school = schools.findByIdAndActiveTrue(schoolId)
                 .orElseThrow(() -> new EntityNotFoundException("School not found or inactive."));
         String email = request.email().trim().toLowerCase();
+        if (accounts.existsByUsernameIgnoreCase(email) || accounts.existsByEmailIgnoreCase(email)) {
+            throw new IllegalArgumentException("That login email is already in use.");
+        }
         SchoolIdSequence.MemberRole sequenceRole = request.parsedRole();
         String customId = ids.nextId(schoolId, sequenceRole);
         String hashedPassword = passwordEncoder.encode(request.password());
@@ -139,9 +142,10 @@ public class SchoolOnboardingService {
             teacher.className = request.className();
             teacher.setSchool(school);
             Teacher saved = teachers.save(teacher);
-            UserAccount account = accounts.save(new UserAccount(customId, customId, email,
+            UserAccount account = accounts.save(new UserAccount(email, customId, email,
                     hashedPassword, UserAccount.Role.TEACHER, request.name().trim(), school, saved, null));
-            return new MemberCreated(account.getCustomId(), account.getRole(), request.name().trim(), email);
+            return new MemberCreated(account.getCustomId(), account.getUsername(), account.getRole(),
+                    request.name().trim(), email);
         }
         if (sequenceRole == SchoolIdSequence.MemberRole.STUDENT) {
             Student student = new Student();
@@ -154,9 +158,10 @@ public class SchoolOnboardingService {
             student.parentPhone = request.parentPhone();
             student.setSchool(school);
             Student saved = students.save(student);
-            UserAccount account = accounts.save(new UserAccount(customId, customId, email,
+            UserAccount account = accounts.save(new UserAccount(email, customId, email,
                     hashedPassword, UserAccount.Role.STUDENT, request.name().trim(), school, null, saved));
-            return new MemberCreated(account.getCustomId(), account.getRole(), request.name().trim(), email);
+            return new MemberCreated(account.getCustomId(), account.getUsername(), account.getRole(),
+                    request.name().trim(), email);
         }
         throw new AccessDeniedException("School admins can only onboard teachers and students.");
     }
@@ -165,10 +170,20 @@ public class SchoolOnboardingService {
     public List<MemberSummary> listMembers() {
         TenantContext.requireSchoolId();
         List<MemberSummary> members = new java.util.ArrayList<>();
+        Map<Long, String> teacherUsernames = accounts.findAllByRole(UserAccount.Role.TEACHER).stream()
+                .filter(account -> account.getTeacher() != null)
+                .collect(Collectors.toMap(account -> account.getTeacher().getId(),
+                        UserAccount::getUsername, (first, ignored) -> first));
+        Map<Long, String> studentUsernames = accounts.findAllByRole(UserAccount.Role.STUDENT).stream()
+                .filter(account -> account.getStudent() != null)
+                .collect(Collectors.toMap(account -> account.getStudent().id,
+                        UserAccount::getUsername, (first, ignored) -> first));
         teachers.findAll().forEach(teacher -> members.add(new MemberSummary(
-                teacher.employeeId, "TEACHER", teacher.name, teacher.email, teacher.subject, teacher.className)));
+                teacher.employeeId, teacherUsernames.get(teacher.id), "TEACHER",
+                teacher.name, teacher.email, teacher.subject, teacher.className)));
         students.findAll().forEach(student -> members.add(new MemberSummary(
-                student.admissionNo, "STUDENT", student.name, student.email, null, student.className)));
+                student.admissionNo, studentUsernames.get(student.id), "STUDENT",
+                student.name, student.email, null, student.className)));
         return members.stream().sorted(java.util.Comparator.comparing(MemberSummary::customId)).toList();
     }
 
@@ -233,6 +248,9 @@ public class SchoolOnboardingService {
             Long schoolId, String schoolName, String schoolCode, String city, boolean active, String adminCustomId) {}
     public record SchoolStatusRequest(boolean active) {}
     public record ChangeAdminPasswordRequest(@NotBlank @Size(min = 8, max = 72) String password) {}
-    public record MemberCreated(String customId, UserAccount.Role role, String name, String email) {}
-    public record MemberSummary(String customId, String role, String name, String email, String subject, String className) {}
+    public record MemberCreated(
+            String customId, String username, UserAccount.Role role, String name, String email) {}
+    public record MemberSummary(
+            String customId, String username, String role, String name, String email,
+            String subject, String className) {}
 }

@@ -123,6 +123,74 @@ export interface SchoolSummary {
   adminCustomId: string | null;
 }
 
+export interface SchoolDetails extends SchoolSummary {
+  studentCount: number;
+  userCount: number;
+  adminAccountCount: number;
+  teacherAccountCount: number;
+  studentAccountCount: number;
+  planCode: SubscriptionPlanCode | null;
+  subscriptionStatus: SubscriptionStatus | null;
+  subscriptionStudentCount: number | null;
+  monthlyTotal: number | null;
+  amountDue: number | null;
+  currency: string;
+}
+
+export interface SuperAdminDashboard {
+  totalSchools: number;
+  activeSchools: number;
+  inactiveSchools: number;
+  totalStudents: number;
+  totalUsers: number;
+  adminAccountCount: number;
+  teacherAccountCount: number;
+  studentAccountCount: number;
+  activeSubscriptionCount: number;
+  pendingSubscriptionCount: number;
+  cancelledSubscriptionCount: number;
+  activeMonthlyEstimate: number | null;
+  pendingDueEstimate: number | null;
+  currency: string;
+  planDistribution: { planCode: SubscriptionPlanCode; subscriptionCount: number }[];
+  pendingSubscriptions: {
+    schoolName: string;
+    schoolCode: string;
+    planCode: SubscriptionPlanCode;
+    studentCount: number;
+    estimatedMonthlyTotal: number | null;
+  }[];
+  schools: {
+    schoolId: number;
+    schoolName: string;
+    schoolCode: string;
+    city: string | null;
+    active: boolean;
+    studentCount: number;
+    userCount: number;
+    adminAccountCount: number;
+    teacherAccountCount: number;
+    studentAccountCount: number;
+    planCode: SubscriptionPlanCode | null;
+    subscriptionStatus: SubscriptionStatus | null;
+    planStudentLimit: number | null;
+    monthlyTotal: number | null;
+    amountDueEstimate: number | null;
+  }[];
+}
+
+export interface AuthApiResponse {
+  userId: number;
+  customId: string;
+  role: 'SUPER_ADMIN' | 'ADMIN' | 'TEACHER' | 'STUDENT';
+  schoolId: number | null;
+  schoolName: string | null;
+  teacherId: number | null;
+  teacherName: string | null;
+  accessToken: string | null;
+  expiresIn: number;
+}
+
 export interface SchoolBranding {
   schoolName: string;
   schoolCode: string;
@@ -380,6 +448,28 @@ export class ApiService {
     return p;
   }
 
+  // ── Authentication ─────────────────────────────────────────────────────────
+
+  authLogin(
+    identifier: string,
+    password: string,
+    tenantSlug: string | null,
+  ): Observable<AuthApiResponse> {
+    return this.http.post<AuthApiResponse>(`${this.base}/v1/auth/login`, {
+      identifier,
+      password,
+      tenantSlug,
+    });
+  }
+
+  authCurrentUser(): Observable<AuthApiResponse> {
+    return this.http.get<AuthApiResponse>(`${this.base}/v1/auth/me`);
+  }
+
+  authLogout(): Observable<void> {
+    return this.http.post<void>(`${this.base}/v1/auth/logout`, {});
+  }
+
   // ── Students ───────────────────────────────────────────────────────────────
 
   students(search = ''): Observable<Student[]> {
@@ -622,6 +712,18 @@ export class ApiService {
 
   schools(): Observable<SchoolSummary[]> {
     return this.handle(this.http.get<SchoolSummary[]>(`${this.base}/v1/super-admin/schools`));
+  }
+
+  superAdminDashboard(): Observable<SuperAdminDashboard> {
+    return this.handle(
+      this.http.get<SuperAdminDashboard>(`${this.base}/v1/super-admin/dashboard`),
+    );
+  }
+
+  schoolDetails(schoolId: number): Observable<SchoolDetails> {
+    return this.handle(
+      this.http.get<SchoolDetails>(`${this.base}/v1/super-admin/schools/${schoolId}/details`),
+    );
   }
 
   subscriptionPlans(): Observable<SubscriptionPlan[]> {

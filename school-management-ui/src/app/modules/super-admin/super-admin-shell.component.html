@@ -53,7 +53,9 @@
         </nav>
 
         <section class="sa-content workspace-content">
-          @if (page() === 'Schools') {
+          @if (page() === 'Dashboard') {
+            <app-super-admin-dashboard (navigate)="page.set($event)" />
+          } @else if (page() === 'Schools') {
             <app-schools />
           } @else {
             <app-subscriptions />

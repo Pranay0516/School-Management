@@ -1,7 +1,7 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, of, tap, throwError } from 'rxjs';
-import { API_BASE_URL } from './api-base';
+import { ApiService, AuthApiResponse } from './api.service';
 
 export type AccountRole = 'SUPER_ADMIN' | 'ADMIN' | 'TEACHER' | 'STUDENT';
 
@@ -19,23 +19,15 @@ export interface AuthUser {
   expiresIn: number;
 }
 
-interface AuthResponse extends Omit<AuthUser, 'id' | 'username' | 'accessToken'> {
-  accessToken: string | null;
-}
-
 export const AUTH_TOKEN_STORAGE_KEY = 'school-management.access-token';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(ApiService);
   readonly currentUser = signal<AuthUser | null>(null);
 
   signIn(identifier: string, password: string, tenantSlug: string | null = null): Observable<AuthUser> {
-    return this.http.post<AuthResponse>(`${API_BASE_URL}/v1/auth/login`, {
-      identifier,
-      password,
-      tenantSlug,
-    }).pipe(
+    return this.api.authLogin(identifier, password, tenantSlug).pipe(
       map(response => this.asUser(response, response.accessToken ?? '')),
       tap(user => {
         sessionStorage.setItem(AUTH_TOKEN_STORAGE_KEY, user.accessToken);
@@ -51,7 +43,7 @@ export class AuthService {
       this.currentUser.set(null);
       return of(null);
     }
-    return this.http.get<AuthResponse>(`${API_BASE_URL}/v1/auth/me`).pipe(
+    return this.api.authCurrentUser().pipe(
       map(response => this.asUser(response, token)),
       tap(user => this.currentUser.set(user)),
       catchError((error: unknown) => {
@@ -65,7 +57,7 @@ export class AuthService {
   }
 
   signOut(): Observable<void> {
-    return this.http.post<void>(`${API_BASE_URL}/v1/auth/logout`, {}).pipe(
+    return this.api.authLogout().pipe(
       catchError((error: unknown) => {
         if (error instanceof HttpErrorResponse && error.status === 401) return of(void 0);
         return this.toAuthError(error);
@@ -74,7 +66,7 @@ export class AuthService {
     );
   }
 
-  private asUser(response: AuthResponse, token: string): AuthUser {
+  private asUser(response: AuthApiResponse, token: string): AuthUser {
     return {
       ...response,
       id: response.userId,

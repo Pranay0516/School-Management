@@ -1,52 +1,182 @@
+<div class="sa-dashboard">
+  @if (loading()) {
+    <p class="dashboard-message" role="status">Loading platform overview…</p>
+  } @else if (error()) {
+    <p class="dashboard-error" role="alert">{{ error() }}</p>
+  } @else if (dashboard(); as overview) {
+    <section class="welcome glass-card">
+      <div class="welcome-copy">
+        <p class="eyebrow">PLATFORM OVERVIEW</p>
+        <h2>Super Admin dashboard</h2>
+        <p class="muted">Live school, account, and subscription totals across the platform.</p>
+      </div>
+      <button type="button" class="primary-btn" (click)="navigate.emit('Schools')">
+        Manage schools
+      </button>
+    </section>
 
-    <div class="sa-dashboard">
-      <div class="welcome glass-card">
-        <div class="welcome-copy">
-          <p class="eyebrow">PLATFORM OVERVIEW</p>
-          <h2>Good morning,<br>Super Admin.</h2>
-          <p class="muted">Here's what's happening across all schools today.</p>
+    <section class="stats-row" aria-label="Platform totals">
+      <ef-stat-card
+        label="TOTAL SCHOOLS"
+        [value]="overview.totalSchools.toLocaleString()"
+        [change]="overview.activeSchools + ' active'"
+        trend="up" />
+      <ef-stat-card
+        label="TOTAL STUDENTS"
+        [value]="overview.totalStudents.toLocaleString()"
+        change="Enrolled across all schools"
+        trend="neutral" />
+      <ef-stat-card
+        label="USER ACCOUNTS"
+        [value]="overview.totalUsers.toLocaleString()"
+        [change]="overview.adminAccountCount + ' admin accounts'"
+        trend="neutral" />
+      <ef-stat-card
+        label="ACTIVE SUBSCRIPTIONS"
+        [value]="overview.activeSubscriptionCount.toLocaleString()"
+        [change]="overview.pendingSubscriptionCount + ' pending'"
+        trend="up" />
+      <ef-stat-card
+        label="PENDING AMOUNT ESTIMATE"
+        [value]="formatCurrency(overview.pendingDueEstimate, overview.currency)"
+        [change]="overview.pendingSubscriptionCount + ' pending subscriptions'"
+        trend="warn" />
+    </section>
+
+    <section class="grid-two" aria-label="School and subscription graphs">
+      <article class="glass-card chart-card">
+        <div class="section-heading">
+          <div>
+            <h3>Schools by status</h3>
+            <p>{{ overview.totalSchools }} registered schools</p>
+          </div>
         </div>
-        <div class="welcome-orb">🏛️</div>
-      </div>
+        @if (overview.totalSchools === 0) {
+          <p class="empty-message">No schools have been registered yet.</p>
+        } @else {
+          <div class="status-track" role="img"
+            [attr.aria-label]="overview.activeSchools + ' active and ' + overview.inactiveSchools + ' inactive schools'">
+            <span class="status-active" [style.width]="schoolStatusWidth(overview.activeSchools)"></span>
+            <span class="status-inactive" [style.width]="schoolStatusWidth(overview.inactiveSchools)"></span>
+          </div>
+          <div class="status-legend">
+            <span><i class="legend-active"></i>Active <strong>{{ overview.activeSchools }}</strong></span>
+            <span><i class="legend-inactive"></i>Inactive <strong>{{ overview.inactiveSchools }}</strong></span>
+          </div>
+        }
+      </article>
 
-      <div class="stats-row">
-        <ef-stat-card label="TOTAL SCHOOLS"    value="142"   change="↑ 3 this month" trend="up" />
-        <ef-stat-card label="ACTIVE SUBSCRIPTIONS" value="138" change="97% renewal rate" trend="up" />
-        <ef-stat-card label="TOTAL STUDENTS"   value="84,210" change="Across all schools" trend="up" />
-        <ef-stat-card label="MONTHLY REVENUE"  value="₹12.4L" change="↑ 8% vs last month" trend="up" />
-      </div>
-
-      <div class="grid-two">
-        <article class="glass-card table-card">
-          <h3>Schools by Plan</h3>
+      <article class="glass-card chart-card">
+        <div class="section-heading">
+          <div>
+            <h3>Subscriptions by plan</h3>
+            <p>{{ overview.cancelledSubscriptionCount }} cancelled subscriptions</p>
+          </div>
+          <button type="button" class="text-btn" (click)="navigate.emit('Subscriptions')">
+            Manage plans
+          </button>
+        </div>
+        @if (planDistribution().length === 0) {
+          <p class="empty-message">No subscriptions have been assigned yet.</p>
+        } @else {
           <div class="plan-rows">
-            @for (p of planData; track p.name) {
+            @for (plan of planDistribution(); track plan.planCode) {
               <div class="plan-row">
-                <span class="plan-dot" [style.background]="p.color"></span>
-                <span class="plan-name">{{ p.name }}</span>
+                <span class="plan-dot" [style.background]="planColor(plan.planCode)"></span>
+                <span class="plan-name">{{ plan.planCode }}</span>
                 <div class="plan-bar-wrap">
-                  <div class="plan-bar" [style.width]="p.pct + '%'" [style.background]="p.color"></div>
+                  <div class="plan-bar" [style.width]="planWidth(plan.subscriptionCount)"
+                    [style.background]="planColor(plan.planCode)"></div>
                 </div>
-                <span class="plan-count">{{ p.count }}</span>
+                <span class="plan-count">{{ plan.subscriptionCount }}</span>
               </div>
             }
           </div>
-        </article>
+        }
+        <div class="estimate-row">
+          <span>Active monthly plan estimate</span>
+          <strong>
+            {{ overview.activeMonthlyEstimate === null
+              ? 'Unavailable'
+              : (overview.activeMonthlyEstimate | currency:overview.currency:'symbol':'1.0-2') }}
+          </strong>
+        </div>
+      </article>
+    </section>
 
-        <article class="glass-card notices-card">
-          <h3>Recent Activity</h3>
-          <ul>
-            @for (a of recentActivity; track a.text) {
-              <li>
-                <span class="act-icon">{{ a.icon }}</span>
-                <div>
-                  <b>{{ a.text }}</b>
-                  <small>{{ a.time }}</small>
-                </div>
-              </li>
-            }
-          </ul>
-        </article>
+    <article class="glass-card school-table-card">
+      <div class="section-heading">
+        <div>
+          <h3>Schools and plan details</h3>
+          <p>Enrollment, accounts, plan status, and pending amount estimate by school.</p>
+        </div>
+        <button type="button" class="text-btn" (click)="navigate.emit('Schools')">
+          Manage schools
+        </button>
       </div>
-    </div>
-  
+
+      @if (overview.schools.length === 0) {
+        <p class="empty-message">No school details to show.</p>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>School</th>
+                <th>Status</th>
+                <th>Students</th>
+                <th>User accounts</th>
+                <th>Plan</th>
+                <th>Subscription</th>
+                <th>Plan seats</th>
+                <th>Monthly estimate</th>
+                <th>Pending estimate</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (school of overview.schools; track school.schoolId) {
+                <tr>
+                  <td>
+                    <strong>{{ school.schoolName }}</strong>
+                    <small>{{ school.schoolCode }} · {{ school.city || 'City not set' }}</small>
+                  </td>
+                  <td><span class="status-pill" [class.inactive]="!school.active">
+                    {{ school.active ? 'Active' : 'Inactive' }}
+                  </span></td>
+                  <td>{{ school.studentCount }}</td>
+                  <td>
+                    <strong>{{ school.userCount }}</strong>
+                    <small>{{ school.adminAccountCount }} admin · {{ school.teacherAccountCount }} teacher ·
+                      {{ school.studentAccountCount }} student</small>
+                  </td>
+                  <td>{{ school.planCode || '—' }}</td>
+                  <td>{{ school.subscriptionStatus || 'No plan' }}</td>
+                  <td>{{ school.planStudentLimit ?? '—' }}</td>
+                  <td>
+                    {{ school.monthlyTotal === null
+                      ? '—'
+                      : (school.monthlyTotal | currency:overview.currency:'symbol':'1.0-2') }}
+                  </td>
+                  <td>
+                    @if (school.amountDueEstimate !== null) {
+                      {{ school.amountDueEstimate | currency:overview.currency:'symbol':'1.0-2' }}
+                    } @else if (school.subscriptionStatus === 'PENDING') {
+                      Unpriced
+                    } @else {
+                      —
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </article>
+
+    <p class="billing-note">
+      Pending amounts and monthly plan totals are estimates from configured subscription pricing. Invoices,
+      payments, and recognized revenue are not tracked here.
+    </p>
+  }
+</div>

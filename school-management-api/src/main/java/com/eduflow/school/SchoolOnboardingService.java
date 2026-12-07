@@ -13,6 +13,9 @@ import com.eduflow.student.StudentRepository;
 import com.eduflow.tenant.TenantContext;
 import com.eduflow.subscription.SubscriptionEntitlementService;
 import com.eduflow.subscription.PlanFeature;
+import com.eduflow.subscription.SchoolSubscription;
+import com.eduflow.subscription.SchoolSubscriptionRepository;
+import com.eduflow.subscription.SubscriptionStatus;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -25,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 
 import java.util.List;
 import java.util.Map;
@@ -43,6 +47,7 @@ public class SchoolOnboardingService {
     private final TeacherRepository teachers;
     private final SchoolDepartmentRepository departments;
     private final StudentRepository students;
+    private final SchoolSubscriptionRepository subscriptions;
     private final SchoolBrandingService branding;
     private final SubscriptionEntitlementService entitlements;
     private final IdentityProofService identityProofs;
@@ -58,6 +63,7 @@ public class SchoolOnboardingService {
             TeacherRepository teachers,
             SchoolDepartmentRepository departments,
             StudentRepository students,
+            SchoolSubscriptionRepository subscriptions,
             SchoolBrandingService branding,
             SubscriptionEntitlementService entitlements,
             IdentityProofService identityProofs) {
@@ -71,6 +77,7 @@ public class SchoolOnboardingService {
         this.teachers = teachers;
         this.departments = departments;
         this.students = students;
+        this.subscriptions = subscriptions;
         this.branding = branding;
         this.entitlements = entitlements;
         this.identityProofs = identityProofs;
@@ -130,6 +137,34 @@ public class SchoolOnboardingService {
                 school.getCity(), school.isActive(),
                 adminCustomIds.get(school.getId())))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public SchoolDetails schoolDetails(Long schoolId) {
+        School school = schools.findById(schoolId)
+                .orElseThrow(() -> new EntityNotFoundException("School not found."));
+        long studentCount = students.countBySchool_Id(schoolId);
+        long userCount = accounts.countBySchool_Id(schoolId);
+        long adminAccountCount = accounts.countBySchool_IdAndRole(schoolId, UserAccount.Role.ADMIN);
+        long teacherAccountCount = accounts.countBySchool_IdAndRole(schoolId, UserAccount.Role.TEACHER);
+        long studentAccountCount = accounts.countBySchool_IdAndRole(schoolId, UserAccount.Role.STUDENT);
+
+        SchoolSubscription subscription = subscriptions.findBySchool_Id(schoolId).orElse(null);
+        BigDecimal monthlyTotal = subscription == null || subscription.getMonthlyPricePerStudent() == null
+                ? null
+                : subscription.getMonthlyPricePerStudent()
+                        .multiply(BigDecimal.valueOf(subscription.getStudentCount()));
+        BigDecimal amountDue = monthlyTotal != null && subscription != null
+                && subscription.getStatus() == SubscriptionStatus.PENDING ? monthlyTotal : null;
+
+        return new SchoolDetails(
+                school.getId(), school.getName(), school.getCode(), school.getSubdomain(), school.getCity(),
+                school.isActive(), studentCount, userCount, adminAccountCount, teacherAccountCount,
+                studentAccountCount,
+                subscription == null ? null : subscription.getPlanCode(),
+                subscription == null ? null : subscription.getStatus(),
+                subscription == null ? null : subscription.getStudentCount(),
+                monthlyTotal, amountDue, "INR");
     }
 
     @Transactional
@@ -377,6 +412,12 @@ public class SchoolOnboardingService {
     public record SchoolSummary(
             Long schoolId, String schoolName, String schoolCode, String subdomain, String city,
             boolean active, String adminCustomId) {}
+    public record SchoolDetails(
+            Long schoolId, String schoolName, String schoolCode, String subdomain, String city,
+            boolean active, long studentCount, long userCount, long adminAccountCount,
+            long teacherAccountCount, long studentAccountCount, com.eduflow.subscription.PlanCode planCode,
+            SubscriptionStatus subscriptionStatus, Integer subscriptionStudentCount,
+            BigDecimal monthlyTotal, BigDecimal amountDue, String currency) {}
     public record SchoolStatusRequest(boolean active) {}
     public record ChangeAdminPasswordRequest(@NotBlank @Size(min = 8, max = 72) String password) {}
     public record MemberCreated(

@@ -40,6 +40,11 @@ public class SuperAdminController {
         return onboarding.listSchools();
     }
 
+    @GetMapping("/{schoolId}/details")
+    public SchoolOnboardingService.SchoolDetails schoolDetails(@PathVariable Long schoolId) {
+        return onboarding.schoolDetails(schoolId);
+    }
+
     @PutMapping("/{schoolId}/status")
     public SchoolOnboardingService.SchoolSummary setSchoolStatus(
             @PathVariable Long schoolId,

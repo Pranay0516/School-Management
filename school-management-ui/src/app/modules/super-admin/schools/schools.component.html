@@ -51,6 +51,9 @@
           <span>{{ school.city }}</span>
           <span [class.inactive]="!school.active">{{ school.active ? 'Active' : 'Inactive' }}</span>
           <div class="school-actions">
+            <button type="button" class="outline-btn"
+              [attr.aria-label]="'View details for ' + school.schoolName"
+              (click)="openSchoolDetails(school)">Details</button>
             <button type="button" [disabled]="passwordSaving()"
               [attr.aria-label]="'Edit primary admin password for ' + school.schoolName"
               (click)="openAdminPasswordEditor(school, school.adminCustomId ?? undefined)">Edit password</button>
@@ -75,6 +78,42 @@
     }
   </div>
 </article>
+
+@if (detailSchool(); as school) {
+  <div class="form-backdrop" (click)="closeSchoolDetails()">
+    <section class="glass-card create-panel details-panel" role="dialog" aria-modal="true"
+      aria-labelledby="school-details-title" (click)="$event.stopPropagation()">
+      <h2 id="school-details-title">{{ school.schoolName }} details</h2>
+      <p>{{ school.schoolCode }} · {{ school.city }} · {{ school.active ? 'Active' : 'Inactive' }}</p>
+      @if (detailsLoading()) {
+        <p class="empty-message" role="status">Loading school details…</p>
+      } @else if (detailsError()) {
+        <p class="error-msg" role="alert">{{ detailsError() }}</p>
+      } @else if (schoolDetails(); as details) {
+        <div class="details-grid">
+          <div><span>Students enrolled</span><strong>{{ details.studentCount }}</strong></div>
+          <div><span>User accounts created</span><strong>{{ details.userCount }}</strong></div>
+          <div><span>Admin accounts</span><strong>{{ details.adminAccountCount }}</strong></div>
+          <div><span>Teacher accounts</span><strong>{{ details.teacherAccountCount }}</strong></div>
+          <div><span>Student accounts</span><strong>{{ details.studentAccountCount }}</strong></div>
+          <div><span>Subscription status</span><strong>{{ details.subscriptionStatus || 'No plan assigned' }}</strong></div>
+          <div><span>Plan</span><strong>{{ details.planCode || '—' }}</strong></div>
+          <div><span>Plan student limit</span><strong>{{ details.subscriptionStudentCount ?? '—' }}</strong></div>
+          <div><span>Estimated monthly total</span>
+            <strong>{{ details.monthlyTotal === null ? '—' : (details.monthlyTotal | currency:details.currency:'symbol':'1.2-2') }}</strong>
+          </div>
+          <div><span>Amount due</span>
+            <strong>{{ details.amountDue === null ? 'Not available' : (details.amountDue | currency:details.currency:'symbol':'1.2-2') }}</strong>
+          </div>
+        </div>
+        <p class="billing-note">Amount due is estimated for pending subscriptions only. Actual invoices and payments are not tracked here yet.</p>
+      }
+      <div class="form-actions">
+        <button type="button" class="outline-btn" (click)="closeSchoolDetails()">Close</button>
+      </div>
+    </section>
+  </div>
+}
 
 @if (passwordSchool(); as school) {
   <div class="form-backdrop" (click)="closeAdminPasswordEditor()">

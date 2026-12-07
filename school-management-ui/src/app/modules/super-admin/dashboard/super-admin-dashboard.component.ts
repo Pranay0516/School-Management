@@ -1,24 +1,63 @@
-import { Component } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
+import { ApiService, SuperAdminDashboard } from '../../../core/api.service';
 import { StatCardComponent } from '../../../shared/stat-card.component';
 
 @Component({
   selector: 'app-super-admin-dashboard',
   standalone: true,
-  imports: [StatCardComponent],
+  imports: [CurrencyPipe, StatCardComponent],
   templateUrl: './super-admin-dashboard.component.html',
   styleUrl: './super-admin-dashboard.component.scss',
 })
-export class SuperAdminDashboardComponent {
-  planData = [
-    { name: 'Premium', count: 48,  pct: 85, color: '#5c35c9' },
-    { name: 'Standard', count: 61, pct: 60, color: '#3868f4' },
-    { name: 'Basic',   count: 33,  pct: 35, color: '#94a3b8' },
-  ];
-  recentActivity = [
-    { icon: '🏫', text: 'Sunrise Academy renewed Premium plan', time: '2 hours ago' },
-    { icon: '👤', text: 'New school registration: MV Public School', time: '5 hours ago' },
-    { icon: '💳', text: 'Payment received from Delhi Grammar School', time: 'Yesterday' },
-    { icon: '📢', text: 'Announcement sent to all Premium schools', time: '2 days ago' },
-    { icon: '⚠️', text: '4 subscriptions expiring this week', time: '3 days ago' },
-  ];
+export class SuperAdminDashboardComponent implements OnInit {
+  private readonly api = inject(ApiService);
+
+  readonly navigate = output<'Schools' | 'Subscriptions'>();
+  readonly dashboard = signal<SuperAdminDashboard | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal('');
+  readonly planDistribution = computed(
+    () => this.dashboard()?.planDistribution.filter(plan => plan.subscriptionCount > 0) ?? [],
+  );
+  readonly largestPlanCount = computed(
+    () => Math.max(1, ...this.planDistribution().map(plan => plan.subscriptionCount)),
+  );
+
+  ngOnInit(): void {
+    this.api.superAdminDashboard().subscribe({
+      next: dashboard => {
+        this.dashboard.set(dashboard);
+        this.loading.set(false);
+      },
+      error: error => {
+        this.error.set(error.message);
+        this.loading.set(false);
+      },
+    });
+  }
+
+  planWidth(subscriptionCount: number): string {
+    return `${(subscriptionCount / this.largestPlanCount()) * 100}%`;
+  }
+
+  schoolStatusWidth(count: number): string {
+    const total = this.dashboard()?.totalSchools ?? 0;
+    return total === 0 ? '0%' : `${(count / total) * 100}%`;
+  }
+
+  formatCurrency(amount: number | null, currency: string): string {
+    return amount === null
+      ? 'Unavailable'
+      : new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(amount);
+  }
+
+  planColor(planCode: string): string {
+    switch (planCode) {
+      case 'PREMIUM': return '#5c35c9';
+      case 'STANDARD': return '#3868f4';
+      case 'BASIC': return '#94a3b8';
+      default: return '#0f9f8f';
+    }
+  }
 }

@@ -1,10 +1,12 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   ApiService,
   CreatedSchool,
   GOVERNMENT_ID_TYPES,
   GovernmentIdType,
+  SchoolDetails,
   SchoolSummary,
 } from '../../../core/api.service';
 import { PageHeaderComponent } from '../../../shared/page-header.component';
@@ -12,7 +14,7 @@ import { PageHeaderComponent } from '../../../shared/page-header.component';
 @Component({
   selector: 'app-schools',
   standalone: true,
-  imports: [ReactiveFormsModule, PageHeaderComponent],
+  imports: [CurrencyPipe, ReactiveFormsModule, PageHeaderComponent],
   templateUrl: './schools.component.html',
   styleUrl: './schools.component.scss',
 })
@@ -32,6 +34,10 @@ export class SchoolsComponent implements OnInit, OnDestroy {
   readonly passwordSaving = signal(false);
   readonly passwordError = signal('');
   readonly passwordSuccess = signal('');
+  readonly detailSchool = signal<SchoolSummary | null>(null);
+  readonly schoolDetails = signal<SchoolDetails | null>(null);
+  readonly detailsLoading = signal(false);
+  readonly detailsError = signal('');
   readonly selectedLogo = signal<File | null>(null);
   readonly logoPreview = signal<string | null>(null);
   readonly logoError = signal('');
@@ -199,6 +205,32 @@ export class SchoolsComponent implements OnInit, OnDestroy {
     this.passwordAdminId.set(adminCustomId ?? null);
     this.passwordError.set('');
     this.passwordSuccess.set('');
+  }
+
+  openSchoolDetails(school: SchoolSummary): void {
+    this.detailSchool.set(school);
+    this.schoolDetails.set(null);
+    this.detailsLoading.set(true);
+    this.detailsError.set('');
+    this.api.schoolDetails(school.schoolId).subscribe({
+      next: details => {
+        if (this.detailSchool()?.schoolId !== school.schoolId) return;
+        this.schoolDetails.set(details);
+        this.detailsLoading.set(false);
+      },
+      error: error => {
+        if (this.detailSchool()?.schoolId !== school.schoolId) return;
+        this.detailsError.set(error.message);
+        this.detailsLoading.set(false);
+      },
+    });
+  }
+
+  closeSchoolDetails(): void {
+    this.detailSchool.set(null);
+    this.schoolDetails.set(null);
+    this.detailsLoading.set(false);
+    this.detailsError.set('');
   }
 
   closeAdminPasswordEditor(): void {

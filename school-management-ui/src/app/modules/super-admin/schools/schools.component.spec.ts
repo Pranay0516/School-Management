@@ -83,6 +83,58 @@ describe('SchoolsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Activate');
   });
 
+  it('loads school details with student, account, and pending-plan totals', () => {
+    const fixture = TestBed.createComponent(SchoolsComponent);
+    fixture.detectChanges();
+    http.expectOne('http://localhost:8080/api/v1/super-admin/schools').flush([{
+      schoolId: 1,
+      schoolName: 'North School',
+      schoolCode: 'NS01',
+      subdomain: 'north-school',
+      city: 'Pune',
+      active: true,
+      adminCustomId: 'NS01-ADM-0001',
+    }]);
+    fixture.detectChanges();
+
+    const detailsButton = fixture.nativeElement.querySelector(
+      'button[aria-label="View details for North School"]',
+    ) as HTMLButtonElement;
+    detailsButton.click();
+    const request = http.expectOne('http://localhost:8080/api/v1/super-admin/schools/1/details');
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      schoolId: 1,
+      schoolName: 'North School',
+      schoolCode: 'NS01',
+      subdomain: 'north-school',
+      city: 'Pune',
+      active: true,
+      adminCustomId: 'NS01-ADM-0001',
+      studentCount: 34,
+      userCount: 42,
+      adminAccountCount: 2,
+      teacherAccountCount: 6,
+      studentAccountCount: 34,
+      planCode: 'STANDARD',
+      subscriptionStatus: 'PENDING',
+      subscriptionStudentCount: 100,
+      monthlyTotal: 10000,
+      amountDue: 10000,
+      currency: 'INR',
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Students enrolled');
+    expect(fixture.nativeElement.textContent).toContain('34');
+    expect(fixture.nativeElement.textContent).toContain('User accounts created');
+    expect(fixture.nativeElement.textContent).toContain('Admin accounts');
+    expect(fixture.nativeElement.textContent).toContain('42');
+    expect(fixture.nativeElement.textContent).toContain('PENDING');
+    expect(fixture.nativeElement.textContent).toContain('Amount due');
+    expect(fixture.nativeElement.textContent).toContain('Actual invoices and payments are not tracked here yet.');
+  });
+
   it('creates a school with its primary admin and shows the generated ID', () => {
     const fixture = TestBed.createComponent(SchoolsComponent);
     fixture.detectChanges();
